@@ -10,7 +10,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public class Employee {
 
     @Id
-    @Column(name = "emp_id")
+    @Column(name = "empid")
     private long empId;
 
     @Column(name = "emp_name")

@@ -10,7 +10,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:5173")
 @RequestMapping("/v1/user/api")
 public class EmployeeController {
 
@@ -32,8 +31,15 @@ public class EmployeeController {
     // Employee login
     @PostMapping("/login")
     public ResponseEntity<?> login(
-            @RequestParam("empid") long empId,
+            @RequestParam(value = "empid", required = false) Long empIdParam,
+            @RequestParam(value = "admission_no", required = false) Long admissionNoParam,
             @RequestParam("password") String password) {
+
+        Long empId = empIdParam != null ? empIdParam : admissionNoParam;
+        if (empId == null) {
+            return ResponseEntity.badRequest()
+                    .body("Employee ID is required");
+        }
 
         if (password == null || password.isBlank()) {
             return ResponseEntity.badRequest()
