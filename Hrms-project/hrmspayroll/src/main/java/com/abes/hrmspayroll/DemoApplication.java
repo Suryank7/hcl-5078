@@ -1,4 +1,4 @@
-package com.hrmsapigateway.demo;
+package com.abes.hrmspayroll;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
