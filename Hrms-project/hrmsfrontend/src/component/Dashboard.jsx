@@ -320,11 +320,23 @@ function Dashboard() {
     setErrorMsg('');
     setNotice('');
     try {
+      await fetch(`${API_BASE_URL}/api/payroll/structure`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId,
+          basicSalary: Number(salaryForm.basicSalary),
+          hra: Number(salaryForm.hra),
+          otherAllowance: Number(salaryForm.otherAllowance),
+          pf: Number(salaryForm.pf),
+          esi: Number(salaryForm.esi)
+        })
+      });
       const res = await fetch(
         `${API_BASE_URL}/api/payroll/calculate-from-attendance?employeeId=${encodeURIComponent(employeeId)}&month=${selectedMonth}&year=${selectedYear}&totalWorkingDays=${workingDays}`,
         { method: 'POST' }
       );
-      if (!res.ok) throw new Error('Failed to calculate payroll (save salary structure first)');
+      if (!res.ok) throw new Error('Failed to calculate payroll');
       setNotice('Payroll calculated from attendance!');
       await loadPayrollData();
     } catch (err) {
