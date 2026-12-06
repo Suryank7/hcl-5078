@@ -206,7 +206,7 @@ function Dashboard() {
         if (!res.ok) throw new Error('Failed to update employee');
         setNotice(`Updated ${empForm.empName} successfully.`);
         if (editingEmp.empId === employeeId) {
-          const updated = await res.json();
+          const updated = { ...employee, empName: empForm.empName, email: empForm.email, designation: empForm.designation, stack: empForm.stack };
           setEmployee(updated);
           sessionStorage.setItem('hrmsEmployee', JSON.stringify(updated));
         }
