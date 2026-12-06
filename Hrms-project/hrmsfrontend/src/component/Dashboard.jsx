@@ -77,6 +77,12 @@ function Dashboard() {
   const [empForm, setEmpForm] = useState({ empId: '', empName: '', email: '', designation: '', stack: '', password: '' });
   const [empSaving, setEmpSaving] = useState(false);
 
+  // Payroll state
+  const [salaryForm, setSalaryForm] = useState({ basicSalary: 30000, hra: 10000, otherAllowance: 5000, pf: 1800, esi: 0 });
+  const [payrollHistory, setPayrollHistory] = useState([]);
+  const [workingDays, setWorkingDays] = useState(22);
+  const [payrollSaving, setPayrollSaving] = useState(false);
+
   const employeeId = employee?.empId;
 
   const loadAllEmployees = useCallback(async () => {
@@ -125,6 +131,32 @@ function Dashboard() {
     }
   }, [employeeId, selectedMonth, selectedYear]);
 
+  const loadPayrollData = useCallback(async () => {
+    if (!employeeId) return;
+    try {
+      const [structRes, histRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/payroll/structure/${encodeURIComponent(employeeId)}`),
+        fetch(`${API_BASE_URL}/api/payroll/history/${encodeURIComponent(employeeId)}`)
+      ]);
+      if (structRes.ok) {
+        const s = await structRes.json();
+        setSalaryForm({
+          basicSalary: s.basicSalary ?? 0,
+          hra: s.hra ?? 0,
+          otherAllowance: s.otherAllowance ?? 0,
+          pf: s.pf ?? 0,
+          esi: s.esi ?? 0
+        });
+      }
+      if (histRes.ok) {
+        const h = await histRes.json();
+        setPayrollHistory(Array.isArray(h) ? h : []);
+      }
+    } catch {
+      // Ignore if salary structure not yet created
+    }
+  }, [employeeId]);
+
   useEffect(() => {
     if (!employeeId) {
       navigate('/Login', { replace: true });
@@ -133,7 +165,8 @@ function Dashboard() {
     loadAllEmployees();
     loadAttendance();
     loadMonthlyAttendance();
-  }, [employeeId, loadAllEmployees, loadAttendance, loadMonthlyAttendance, navigate]);
+    loadPayrollData();
+  }, [employeeId, loadAllEmployees, loadAttendance, loadMonthlyAttendance, loadPayrollData, navigate]);
 
   const handleMarkAttendance = async (actionType) => {
     setAttendanceAction(actionType);
@@ -251,6 +284,53 @@ function Dashboard() {
       await loadAllEmployees();
     } catch (err) {
       setErrorMsg(err.message || 'Could not delete employee.');
+    }
+  };
+
+  const handleSaveStructure = async (e) => {
+    e.preventDefault();
+    setPayrollSaving(true);
+    setErrorMsg('');
+    setNotice('');
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/payroll/structure`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId,
+          basicSalary: Number(salaryForm.basicSalary),
+          hra: Number(salaryForm.hra),
+          otherAllowance: Number(salaryForm.otherAllowance),
+          pf: Number(salaryForm.pf),
+          esi: Number(salaryForm.esi)
+        })
+      });
+      if (!res.ok) throw new Error('Failed to save salary structure');
+      setNotice('Salary structure saved!');
+      await loadPayrollData();
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not save salary structure.');
+    } finally {
+      setPayrollSaving(false);
+    }
+  };
+
+  const handleCalculatePayroll = async () => {
+    setPayrollSaving(true);
+    setErrorMsg('');
+    setNotice('');
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/api/payroll/calculate-from-attendance?employeeId=${encodeURIComponent(employeeId)}&month=${selectedMonth}&year=${selectedYear}&totalWorkingDays=${workingDays}`,
+        { method: 'POST' }
+      );
+      if (!res.ok) throw new Error('Failed to calculate payroll (save salary structure first)');
+      setNotice('Payroll calculated from attendance!');
+      await loadPayrollData();
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not calculate payroll.');
+    } finally {
+      setPayrollSaving(false);
     }
   };
 
@@ -959,25 +1039,88 @@ function Dashboard() {
 
         {/* PAYROLL TAB */}
         {activeTab === 'payroll' && (
-          <div className="hrms-card">
-            <div className="hrms-card-head">
-              <div>
-                <h2>Payroll Management</h2>
+          <div className="hrms-center-col">
+            <div className="hrms-card">
+              <div className="hrms-card-head">
+                <div>
+                  <h2>Payroll Management</h2>
+                </div>
+                <div className="hrms-filter-row">
+                  <input
+                    type="number"
+                    className="hrms-input-sm"
+                    style={{ width: 90 }}
+                    value={workingDays}
+                    onChange={(e) => setWorkingDays(Number(e.target.value))}
+                    title="Total Working Days"
+                  />
+                  <button
+                    type="button"
+                    className="hrms-btn hrms-btn-primary"
+                    disabled={payrollSaving}
+                    onClick={handleCalculatePayroll}
+                  >
+                    {payrollSaving ? 'Calculating...' : 'Calculate From Attendance'}
+                  </button>
+                </div>
               </div>
-              <span className="hrms-badge hrms-badge-green">Service UP</span>
+
+              <form onSubmit={handleSaveStructure} className="hrms-kpi-grid" style={{ marginBottom: 16 }}>
+                <div>
+                  <span className="hrms-kpi-label">Basic Salary</span>
+                  <input type="number" className="hrms-input-sm" style={{ width: '100%' }} value={salaryForm.basicSalary} onChange={(e) => setSalaryForm({ ...salaryForm, basicSalary: e.target.value })} />
+                </div>
+                <div>
+                  <span className="hrms-kpi-label">HRA</span>
+                  <input type="number" className="hrms-input-sm" style={{ width: '100%' }} value={salaryForm.hra} onChange={(e) => setSalaryForm({ ...salaryForm, hra: e.target.value })} />
+                </div>
+                <div>
+                  <span className="hrms-kpi-label">Other Allowance</span>
+                  <input type="number" className="hrms-input-sm" style={{ width: '100%' }} value={salaryForm.otherAllowance} onChange={(e) => setSalaryForm({ ...salaryForm, otherAllowance: e.target.value })} />
+                </div>
+                <div>
+                  <span className="hrms-kpi-label">PF / ESI</span>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <input type="number" className="hrms-input-sm" style={{ width: '50%' }} value={salaryForm.pf} onChange={(e) => setSalaryForm({ ...salaryForm, pf: e.target.value })} />
+                    <button type="submit" className="hrms-btn hrms-btn-outline" disabled={payrollSaving}>Save</button>
+                  </div>
+                </div>
+              </form>
             </div>
-            <div className="hrms-kpi-grid">
-              <div className="hrms-card hrms-kpi">
-                <span className="hrms-kpi-label">Active Employees</span>
-                <strong>{allEmployees.length}</strong>
+
+            <div className="hrms-card">
+              <div className="hrms-card-head">
+                <h3>Payroll History</h3>
               </div>
-              <div className="hrms-card hrms-kpi">
-                <span className="hrms-kpi-label">Payable Days (This Month)</span>
-                <strong>{presentCount}</strong>
-              </div>
-              <div className="hrms-card hrms-kpi">
-                <span className="hrms-kpi-label">Payroll Cycle</span>
-                <strong className="hrms-kpi-sm">Monthly</strong>
+              <div className="hrms-table-wrap">
+                <table className="hrms-table">
+                  <thead>
+                    <tr>
+                      <th>Month / Year</th>
+                      <th>Working Days</th>
+                      <th>Present Days</th>
+                      <th>Gross Salary</th>
+                      <th>Deductions</th>
+                      <th>Net Salary</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {payrollHistory.length === 0 ? (
+                      <tr><td colSpan="6" className="hrms-muted">No payroll records yet. Save structure and click Calculate.</td></tr>
+                    ) : (
+                      payrollHistory.map((p) => (
+                        <tr key={p.id}>
+                          <td>{p.month}/{p.year}</td>
+                          <td>{p.totalWorkingDays}</td>
+                          <td>{p.presentDays}</td>
+                          <td>₹{Number(p.grossSalary).toFixed(2)}</td>
+                          <td>₹{Number(p.absentDeduction + p.pf + p.esi).toFixed(2)}</td>
+                          <td><strong>₹{Number(p.netSalary).toFixed(2)}</strong></td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
