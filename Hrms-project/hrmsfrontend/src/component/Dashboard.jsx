@@ -4,7 +4,9 @@ import './shared/NexoraUI.css';
 import './Dashboard.css';
 import NexoraBrand from './shared/NexoraBrand';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+// const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+const API_BASE_URL =
+    import.meta.env.VITE_API_BASE_URL ?? '';
 
 function readSavedEmployee() {
   try {

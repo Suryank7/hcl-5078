@@ -10,6 +10,7 @@ public class HrmsdatabseApplication {
     public static void main(String[] args) {
         SpringApplication.run(HrmsdatabseApplication.class, args);
         System.out.println("Welcome to Springboot App development");
+
     }
 
 }
