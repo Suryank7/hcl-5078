@@ -4,8 +4,9 @@ import com.hcl.api_management_service.dto.requestDto.LoginRequest;
 import com.hcl.api_management_service.dto.responseDto.LoginResponse;
 import com.hcl.api_management_service.entity.ManagementUser;
 import com.hcl.api_management_service.entity.OrganizationStatus;
-import com.hcl.api_management_service.exception.ApiException;
 import com.hcl.api_management_service.repository.ManagementUserRepository;
+import jakarta.transaction.Transactional;
+import org.apache.kafka.common.errors.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -13,9 +14,7 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 

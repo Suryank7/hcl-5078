@@ -1,7 +1,5 @@
 package com.hcl.api_management_service.dto.responseDto;
 
-import com.hcl.api_management_service.entity.Organization;
-import com.hcl.api_management_service.entity.OrganizationStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 

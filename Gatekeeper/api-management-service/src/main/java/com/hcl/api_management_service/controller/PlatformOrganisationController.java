@@ -5,7 +5,7 @@ import com.hcl.api_management_service.dto.requestDto.OrganizationRequest;
 import com.hcl.api_management_service.dto.requestDto.OrganizationStatusRequest;
 import com.hcl.api_management_service.dto.requestDto.TenantAdminRequest;
 import com.hcl.api_management_service.dto.responseDto.OrganizationResponse;
-import com.hcl.api_management_service.service.OrganizationService;
+import com.hcl.api_management_service.service.OrganisationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,9 +18,9 @@ import java.util.List;
 @RequestMapping("api/platform/organizations")
 public class PlatformOrganisationController {
 
-    private final OrganizationService organisationService;
+    private final OrganisationService organisationService;
 
-    public PlatformOrganisationController(OrganizationService organisationService) {
+    public PlatformOrganisationController(OrganisationService organisationService) {
         this.organisationService
                  = organisationService;
     }
