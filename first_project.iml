@@ -8,6 +8,7 @@
       <sourceFolder url="file://$MODULE_DIR$/module-2_springboot/src/main/java" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/java-streams-assignment/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/module-2_springboot/hrmsdatabse/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/SOLID_Refactoring_Lab/src" isTestSource="false" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />
