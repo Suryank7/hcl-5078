@@ -1,0 +1,16 @@
+Factory Refactoring Lab — Verification Record
+
+Verification method: javac --release 21 + dependency-free FactoryVerification runner
+
+Checks:
+[PASS] Car can be created through VehicleFactory and returns fare 120.00
+[PASS] Bike can be created through VehicleFactory and returns fare 60.00
+[PASS] Auto can be created through VehicleFactory and returns fare 90.00
+[PASS] Electric Scooter can be registered with a Supplier and created through the same factory
+[PASS] Ride type lookup is case-insensitive
+[PASS] Unknown ride type is rejected with an IllegalArgumentException and supported-type information
+[PASS] Blank ride type is rejected
+[PASS] Duplicate registration is rejected
+
+The JUnit 5 tests are included in src/test/java. They are not executed by the dependency-free verification script.
+The fare values are illustrative constants because the task sheet does not specify pricing values or a fare formula.
