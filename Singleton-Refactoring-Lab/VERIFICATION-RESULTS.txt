@@ -1,0 +1,15 @@
+Singleton Refactoring Lab — Verification Record
+Target JDK: OpenJDK 21.0.12
+Compiler flags: javac --release 21 -Xlint:all -Werror
+Execution: java -ea com.hcl.singleton.SingletonVerification
+
+PASS: repeated getInstance() calls return the same object.
+PASS: two threads received the same reference using ==.
+PASS: identity hash codes printed by both threads matched in this run.
+PASS: holder-class singleton exposes initialized configuration.
+PASS: enum singleton alternative has one INSTANCE constant.
+PASS: all verification checks completed.
+
+Note: Maven is not installed in the build environment. JUnit 5 tests are included
+for `mvn test`, but the dependency-free verification runner above was compiled
+and executed successfully without Maven or network access.
