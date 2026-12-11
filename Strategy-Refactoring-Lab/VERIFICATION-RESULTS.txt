@@ -1,0 +1,21 @@
+STRATEGY REFACTORING LAB – VERIFICATION RESULTS
+================================================
+JDK: OpenJDK 21.0.12
+Compilation: javac --release 21 — PASSED
+Dependency-free executable verification: 8/8 — PASSED
+ZIP integrity: checked after packaging
+Maven: Not installed in the creation environment. JUnit 5 tests are included but the Maven test suite was not executed.
+
+Executed checks:
+[PASS] Standard: 500 + 40 + 10 = 550
+[PASS] Express: 500 + 90 + 10 = 600
+[PASS] SameDay: 500 + 150 + 10 = 660
+[PASS] Fourth lambda option: 500 + 220 + 10 = 730
+[PASS] Unknown shipping option gives a clear exception
+[PASS] Negative parcel weight is rejected
+[PASS] Negative order subtotal is rejected
+[PASS] All three required options are lambda-backed interface instances
+
+Formula: shipping fee = selected base fee + (5 × weight in kg).
+The Express success check matches the brief exactly: 500 + 90 + 10 = 600.
+The fourth option is registered as an additional lambda in the configuration map; Checkout.java is unchanged.
