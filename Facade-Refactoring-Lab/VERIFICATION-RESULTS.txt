@@ -1,0 +1,31 @@
+FACADE REFACTORING LAB – VERIFICATION REPORT
+============================================
+
+Environment
+-----------
+JDK: OpenJDK 21
+Compiler: javac 21
+Maven: Not installed in the execution environment
+
+Verification performed
+----------------------
+1. Compiled Java 21 production sources and dependency-free verification runner.
+2. Used temporary compile-only Spring annotation stubs because Maven/Spring dependencies
+   were not available locally. The temporary stubs are generated under .verification-build
+   and are not part of the project source.
+3. Verified watchMovie() order: projector ON -> sound ON -> movie PLAYING.
+4. Verified endMovie() order: movie STOPPED -> sound OFF -> projector OFF.
+5. Verified complete startup and shutdown order.
+6. Verified the facade rejects a null subsystem dependency.
+7. Ran FacadeDemo and inspected its printed call order.
+
+Result
+------
+4/4 dependency-free verification checks passed.
+The demo printed the required sequence in the correct order.
+
+Not performed
+-------------
+Maven/JUnit execution and a real Spring application-context startup were not run because
+Maven is not installed and Spring dependencies were not available in the environment.
+The JUnit 5 tests and real Spring annotations/configuration are included in the project.
