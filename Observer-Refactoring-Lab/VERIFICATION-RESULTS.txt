@@ -1,0 +1,33 @@
+Observer Pattern – Verification Results
+========================================
+
+Environment:
+- OpenJDK 21
+- javac 21
+- Maven: not installed in the creation environment
+
+Dependency-free verification:
+- PASS: EmailObserver receives SHIPPED
+- PASS: SmsObserver receives SHIPPED
+- PASS: unsubscribe reports that EmailObserver was removed
+- PASS: unsubscribed email observer receives no DELIVERED update
+- PASS: still-subscribed SMS observer receives DELIVERED
+- PASS: duplicate subscription does not duplicate delivery
+- PASS: same status does not produce duplicate notification
+- PASS: publisher exposes latest status
+- PASS: unsubscribing an unknown observer returns false
+
+Result: 9/9 dependency-free verification assertions passed.
+
+Compilation command:
+javac --release 21
+
+JUnit 5 tests:
+- Included in src/test/java.
+- Not executed in this environment because Maven is not installed.
+- Run with: mvn clean test
+
+Additional architectural and demo checks:
+- PASS: OrderStatusPublisher source contains no EmailObserver or SmsObserver dependency.
+- PASS: Demo output sends SHIPPED to both channels.
+- PASS: After EmailObserver unsubscribes, DELIVERED is sent only to SMS.
