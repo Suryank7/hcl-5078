@@ -1,0 +1,37 @@
+BUILDER REFACTORING LAB — VERIFICATION RESULTS
+================================================
+
+Environment
+-----------
+Java runtime: OpenJDK 21.0.12.1
+Java compiler: javac 21.0.12.1
+Maven: Not installed in the execution environment
+
+Dependency-free verification
+-----------------------------
+Command: ./verify.sh
+Result: PASS
+Checks completed: 9
+
+Passed checks:
+1. Required name is retained.
+2. Required email is retained.
+3. Optional phone is retained.
+4. Optional department is retained.
+5. Optional salary is retained.
+6. All optional fields can be omitted.
+7. Blank email is rejected from build() with a clear message.
+8. Null name is rejected from build() with a clear message.
+9. Blank name is rejected from build() with a clear message.
+
+Scope / limitations
+-------------------
+- The handwritten Builder, its demo, and its dependency-free verification harness were
+  compiled with javac --release 21 and executed successfully.
+- The Maven/JUnit tests and Lombok annotation-generated version are included in the project,
+  but could not be executed here because Maven is not installed and dependency resolution
+  was not available through Maven in this environment.
+- Run `mvn clean test` on a machine with Maven and dependency access to compile the Lombok
+  source and execute both JUnit test classes.
+
+No claim is made that the Maven/JUnit or Lombok build was executed in this environment.
