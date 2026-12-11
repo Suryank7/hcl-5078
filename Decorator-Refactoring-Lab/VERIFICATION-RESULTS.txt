@@ -1,0 +1,51 @@
+DECORATOR REFACTORING LAB — VERIFICATION RESULTS
+================================================
+
+Environment
+-----------
+JDK: OpenJDK 21.0.12
+Compiler: javac 21.0.12
+Build tool: Maven not installed in the verification environment
+
+Dependency-free verification
+-----------------------------
+Command: ./verify.sh
+Result: PASS — 15/15 checks passed
+
+Checks performed
+----------------
+1. Espresso description
+2. Espresso base price
+3. Sugar decorator description
+4. Sugar adds 5.00
+5. WhippedCream adds 30.00
+6. Requested Espresso + Sugar + WhippedCream description
+7. Requested coffee total is 135.00
+8. Reversing decorator wrapping changes description
+9. Reversing decorator wrapping preserves total at 135.00
+10. Outermost 10% discount reduces full decorated coffee to 121.50
+11. Discount decorator also works with the Milk component
+12. Pizza description includes Cheese and Olives
+13. Pizza total is 215.00
+14. Espresso component remains an independent concrete class
+15. Milk component remains an independent concrete class
+
+Demo output
+-----------
+Coffee with add-ons: Espresso + Sugar + WhippedCream | Cost: 135.00
+Same add-ons, reversed order: Espresso + WhippedCream + Sugar | Cost: 135.00
+Discounted complete coffee: Espresso + Sugar + WhippedCream + 10% discount | Cost: 121.50
+Discounted milk component: Milk + 10% discount | Cost: 18.00
+Pizza: Plain Pizza + Cheese + Olives | Cost: 215.00
+
+Maven/JUnit status
+------------------
+JUnit 5 test sources and Maven configuration are included. The Maven test suite
+was not executed because Maven is not installed and external dependency access
+was not used. The dependency-free Java verification runner compiled and ran
+successfully using JDK 21.
+
+Pricing note
+------------
+The task specifies Sugar = 5 and WhippedCream = 30 but does not specify base
+coffee or pizza prices. Illustrative values are documented in README.md.
