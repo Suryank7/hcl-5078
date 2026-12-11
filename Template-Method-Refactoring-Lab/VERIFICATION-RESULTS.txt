@@ -1,0 +1,45 @@
+TEMPLATE METHOD REFACTORING LAB - VERIFICATION RESULTS
+=====================================================
+
+Environment
+-----------
+Java: OpenJDK 21.0.12.1
+Compiler target: --release 21
+Maven: Not installed in the build environment
+
+Dependency-free verification runner
+-----------------------------------
+[PASS] PDF and CSV use identical fetchData() -> format() -> save() order
+[PASS] PDF output begins with %PDF-1.4, contains report data, and ends with %%EOF
+[PASS] CSV output contains the expected header and all sample records
+[PASS] Default sendEmail() hook is a no-op
+[PASS] Overridden sendEmail() hook runs after save()
+[PASS] generate() is final
+[PASS] ReportDataSource exposes an immutable list
+
+RESULT: 7/7 checks passed.
+
+Demo and generated output checks
+--------------------------------
+[PASS] TemplateMethodDemo executed successfully.
+[PASS] PDF file recognized as a PDF document, version 1.4, one page.
+[PASS] PDF inspected with pdfinfo; expected report rows extracted with pdftotext.
+[PASS] CSV file generated and recognized as CSV/ASCII text.
+[PASS] Both standard reports print the same step order:
+       fetchData()
+       format()
+       save()
+[PASS] Email-enabled example prints its hook message only after save().
+
+JUnit/Maven status
+------------------
+JUnit 5 test source is included under src/test/java and the Maven configuration
+is included in pom.xml. The Maven/JUnit suite was NOT executed because Maven is
+not installed in the verification environment. Run `mvn clean test` on a machine
+with Maven and dependency access to execute it.
+
+Notes
+-----
+The PDF writer uses only the JDK and creates a one-page PDF file. The CSV is
+written as UTF-8. The email hook is a demonstration extension point only; it does
+not send real email. The sample employee records are illustrative training data.
