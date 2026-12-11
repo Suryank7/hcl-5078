@@ -1,0 +1,12 @@
+PASS: 32?F converts to 0?C
+PASS: 68?F converts to 20?C
+PASS: 212?F converts to 100?C
+PASS: 273.15 K converts to 0?C
+PASS: 293.15 K converts to 20?C
+PASS: 373.15 K converts to 100?C
+PASS: common reporter prints Fahrenheit-adapted sensor
+PASS: common reporter prints Kelvin-adapted sensor
+PASS: both adapters implement the target interface
+PASS: legacy OldSensor remains a separate, unmodified API
+
+Verification result: 10/10 checks passed.

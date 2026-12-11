@@ -1,0 +1,5 @@
+Sensor 1: 0.00 C
+Sensor 2: 20.00 C
+Sensor 3: 100.00 C
+Sensor 4: 0.00 C
+Sensor 5: 20.00 C

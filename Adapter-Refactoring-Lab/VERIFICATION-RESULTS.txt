@@ -1,0 +1,18 @@
+Adapter Refactoring Lab — Verification Results
+
+Verification method: JDK-only compile and execution of VerificationRunner.
+Target Java release: 21.
+
+Checks:
+1. 32°F converts to 0°C.
+2. 68°F converts to 20°C.
+3. 212°F converts to 100°C.
+4. 273.15 K converts to 0°C.
+5. 293.15 K converts to 20°C.
+6. 373.15 K converts to 100°C.
+7. Common reporter prints the Fahrenheit-adapted sensor.
+8. Common reporter prints the Kelvin-adapted sensor.
+9. Both adapters implement TemperatureSensor.
+10. Legacy OldSensor remains a separate API and does not implement TemperatureSensor.
+
+JUnit 5 test source files are included. Maven tests are not claimed as executed by the JDK-only verification script; run `mvn clean test` on a machine with Maven and dependency access.
