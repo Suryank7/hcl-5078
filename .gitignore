@@ -34,3 +34,14 @@ bin/
 out/
 *.class
 Hrms-project.zip
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# JVM crash and diagnostic logs
+replay_pid*.log
+hs_err_pid*.log
+
+# Build output
+target/
