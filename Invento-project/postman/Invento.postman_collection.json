@@ -1,0 +1,197 @@
+{
+  "info": {
+    "name": "Invento — Inventory & Order Management",
+    "description": "Run in order: login, create warehouse, create product, receive stock, check availability, create order, read order, cancel or fulfil. Set baseUrl and admin credentials in the collection variables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "username", "value": "admin" },
+    { "key": "password", "value": "Admin@12345" },
+    { "key": "token", "value": "" },
+    { "key": "warehouseId", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "orderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": { "raw": "{{baseUrl}}/api/v1/auth/login", "host": ["{{baseUrl}}"], "path": ["api", "v1", "auth", "login"] },
+        "body": { "mode": "raw", "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('token returned', () => pm.expect(pm.response.json().accessToken).to.be.a('string'));",
+              "pm.collectionVariables.set('token', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Create warehouse",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/v1/warehouses", "host": ["{{baseUrl}}"], "path": ["api", "v1", "warehouses"] },
+        "body": { "mode": "raw", "raw": "{\n  \"code\": \"WH-01\",\n  \"name\": \"Central warehouse\",\n  \"address\": \"12 Example Road\"\n}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.collectionVariables.set('warehouseId', pm.response.json().id);"] }
+        }
+      ]
+    },
+    {
+      "name": "03 Create product",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/v1/products", "host": ["{{baseUrl}}"], "path": ["api", "v1", "products"] },
+        "body": { "mode": "raw", "raw": "{\n  \"sku\": \"KB-1001\",\n  \"name\": \"Wireless Keyboard\",\n  \"unitPrice\": 1500.00,\n  \"reorderLevel\": 10\n}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "exec": ["pm.collectionVariables.set('productId', pm.response.json().id);"] }
+        }
+      ]
+    },
+    {
+      "name": "04 Receive stock",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/v1/inventory/receipts", "host": ["{{baseUrl}}"], "path": ["api", "v1", "inventory", "receipts"] },
+        "body": { "mode": "raw", "raw": "{\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 5,\n  \"reference\": \"GRN-2026-0042\"\n}" }
+      }
+    },
+    {
+      "name": "05 Availability",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/inventory/{{productId}}/availability?warehouseId={{warehouseId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "inventory", "{{productId}}", "availability"],
+          "query": [{ "key": "warehouseId", "value": "{{warehouseId}}" }]
+        }
+      }
+    },
+    {
+      "name": "06 Create order (reserves stock)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Idempotency-Key", "value": "postman-order-1" }
+        ],
+        "url": { "raw": "{{baseUrl}}/api/v1/orders", "host": ["{{baseUrl}}"], "path": ["api", "v1", "orders"] },
+        "body": { "mode": "raw", "raw": "{\n  \"warehouseId\": \"{{warehouseId}}\",\n  \"notes\": \"Postman demo order\",\n  \"items\": [\n    { \"productId\": \"{{productId}}\", \"quantity\": 4 }\n  ]\n}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('order confirmed', () => pm.expect(pm.response.json().status).to.eql('CONFIRMED'));",
+              "pm.collectionVariables.set('orderId', pm.response.json().orderId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Order details",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}", "host": ["{{baseUrl}}"], "path": ["api", "v1", "orders", "{{orderId}}"] }
+      }
+    },
+    {
+      "name": "08 Order history",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/history", "host": ["{{baseUrl}}"], "path": ["api", "v1", "orders", "{{orderId}}", "history"] }
+      }
+    },
+    {
+      "name": "09 Process order",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/process", "host": ["{{baseUrl}}"], "path": ["api", "v1", "orders", "{{orderId}}", "process"] }
+      }
+    },
+    {
+      "name": "10 Fulfil order",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/fulfil", "host": ["{{baseUrl}}"], "path": ["api", "v1", "orders", "{{orderId}}", "fulfil"] }
+      }
+    },
+    {
+      "name": "11 Confirm delivery",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/v1/orders/{{orderId}}/deliver", "host": ["{{baseUrl}}"], "path": ["api", "v1", "orders", "{{orderId}}", "deliver"] }
+      }
+    },
+    {
+      "name": "12 Order summary",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": { "raw": "{{baseUrl}}/api/v1/orders/summary", "host": ["{{baseUrl}}"], "path": ["api", "v1", "orders", "summary"] }
+      }
+    },
+    {
+      "name": "13 Movement history",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/inventory/movements?size=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "inventory", "movements"],
+          "query": [{ "key": "size", "value": "20" }]
+        }
+      }
+    },
+    {
+      "name": "14 Notifications",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/notifications?size=20",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "v1", "notifications"],
+          "query": [{ "key": "size", "value": "20" }]
+        }
+      }
+    }
+  ]
+}

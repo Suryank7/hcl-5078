@@ -1,0 +1,20 @@
+# Build output
+backend/**/target/
+frontend/dist/
+frontend/node_modules/
+
+# Environment and secrets
+.env
+.env.local
+!.env.example
+
+# IDE and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs and test output
+*.log
+backend/**/target/surefire-reports/
