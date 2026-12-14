@@ -154,9 +154,112 @@ order history register. Order detail now shows the state-machine trail and an op
 details panel with the business rule for the next permitted transition. Every value shown
 comes from an API; no mock series are drawn.
 
-The redesigned console was built and typechecked, but it was not opened in a browser with
-the full service set running in this session (the host ran out of memory before all seven
-services were up). Visual review of the new layout is still open.
+### Browser review (all five services plus the gateway running)
+
+The console was opened at 1440 × 900 and signed in as `admin / Admin@12345`. Pages checked:
+sign in, dashboard, products, orders and an order detail. Screenshots are in `docs/`:
+`console-login.png`, `console-dashboard.png`, `console-products.png`, `console-orders.png`,
+`console-order-detail.png`.
+
+Problems found in the browser and fixed:
+
+- The order state trail greyed every step for a cancelled order. It now colours the states
+  the order actually reached, using the status history returned by the order service.
+- The orders register printed full reservation UUIDs and stretched the table. It now shows
+  a short reference, and the created column uses short dates (`Today`, `Yesterday`, date).
+- The product register showed a long timestamp in the updated column; it now uses the same
+  short date.
+- The trend chart drew one very wide bar. Bars are now capped at 28 px with a baseline,
+  zero days stay faint, and the strip shows the range and the movement total.
+- The dashboard empty orders row used five empty cells; it is now one `colSpan={5}` cell.
+- The unread notification alert used the page length instead of the API `totalElements`.
+- The order history register had no paging control; it now has one with a fixed page size.
+- The sign-in page was rebuilt in the same design: ink brand panel with the product
+  statement and a register-style card on the canvas.
+
+Typecheck and production build pass after these changes (`tsc --noEmit`, `vite build`,
+436 kB JS / 30 kB CSS).
+
+### Second browser review (remaining registers)
+
+The notification service was also started on port 18085, so the alert registers load. Pages
+checked: inventory, reservations, stock movements, warehouses, suppliers, users, roles
+(both tabs) and notifications. Screenshots: `review-*.png` in `docs/`.
+
+Problems found and fixed:
+
+- Inventory, reservations, movements, users and notifications had no record-count line under
+  the title. Each register now shows its total from the API.
+- Long timestamps crowded the registers. A new `formatDayTime` helper prints `Today 20:44`,
+  and the columns no longer wrap.
+- The notifications page printed a bare red error line. It now uses the shared error panel
+  with a retry button.
+- Pagination printed `0–0 of 0 records` and showed page buttons for an empty register. It now
+  prints `No records`, and the notification register hides paging when empty.
+- The roles tabs were faint and sat loose above the table. They now use a framed tab strip
+  with a white active tab, and the role search box shows only on the Roles tab.
+- The roles column in the users register was too narrow for the role badges.
+
+### Third browser review (full end-to-end pass)
+
+All seven services and the Vite dev server ran against the local MySQL. The API flow script
+passed 19/19 checks again. The browser pass then covered every route, the create and edit
+forms, export and a narrow viewport (390-441 px).
+
+Checked and working:
+
+- Every route: dashboard, products, product detail, categories, suppliers, supplier detail,
+  warehouses, warehouse detail, inventory, inventory detail, stock receiving, adjustments,
+  movements, low stock, reservations, orders, order detail, create order, order history,
+  notifications, users, roles, reports, profile.
+- Supplier create and edit through the modal: the new row appeared, the edit saved, and the
+  detail screen showed the new values.
+- Warehouse create: the new warehouse appeared and the record count changed from 1 to 2.
+- User create with the VIEWER role: the account count changed from 4 to 5.
+- Create order from the UI: warehouse and product chosen, line total and subtotal correct
+  (2 x 1,299 = 2,598), order returned CONFIRMED with a reservation, then cancel released
+  the stock and set the order to CANCELLED.
+- Stock receiving of 1 unit: on hand went from 30 to 31 with a RECEIVE movement. A -1
+  adjustment with a reason brought it back to 30 and wrote an ADJUSTMENT movement.
+- Export CSV: captured the generated blob for the movements register; the header and rows
+  were correct.
+- Narrow viewport: no page-level horizontal overflow after the fixes below, the sidebar
+  hides behind the menu button, and the menu opens with all links.
+
+Problems found and fixed:
+
+- Reports and the inventory detail screen pushed the whole page sideways at narrow widths
+  because the two table columns could not shrink. Both column wrappers now use `min-w-0`,
+  so the tables scroll inside their own frame.
+- The scrollbars were visible on the window and the side navigation. Both are hidden now
+  with `scrollbar-width: none` and `::-webkit-scrollbar { display: none }`; scrolling still
+  works.
+
+Not checked: the notification register stays empty because Kafka is off, so no notification
+row, unread badge or read/unread action could be exercised.
+
+### Order lifecycle in the browser
+
+A new order for 2 units of E2E-1001 in WH-E2E was taken through the full lifecycle in the
+console, with the stock figures read back from the inventory API after each step.
+
+| Step | Order status | On hand | Reserved | Available |
+| --- | --- | --- | --- | --- |
+| Before the order | - | 30 | 0 | 30 |
+| Order created and confirmed | CONFIRMED | 30 | 2 | 28 |
+| Move to processing | PROCESSING | 30 | 2 | 28 |
+| Fulfil and ship | SHIPPED | 28 | 0 | 28 |
+| Confirm delivery | DELIVERED | 28 | 0 | 28 |
+
+- The reservation moved to FULFILLED at shipment, and the ledger gained an ISSUE movement of 2.
+- The order detail showed all five trail states and the full activity list, and offered no action
+  for a delivered order.
+- The order history register listed every transition with actor and timestamp, and the Delivered
+  filter on the orders register returned the order.
+
+Text problems found and fixed: the order detail strip printed `1 lines`, the orders register
+printed `1 line(s)`, and the register and inventory count lines printed plural nouns for one
+record.
 
 ## How to verify the delivered system
 
