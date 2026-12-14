@@ -129,7 +129,10 @@ export function OrderDetailPage() {
       <StatStrip
         items={[
           { label: 'Order total', value: formatCurrency(data.totalAmount, data.currency) },
-          { label: 'Items', value: `${data.items.length} lines · ${units} units` },
+          {
+            label: 'Items',
+            value: `${data.items.length} ${data.items.length === 1 ? 'line' : 'lines'} · ${units} ${units === 1 ? 'unit' : 'units'}`,
+          },
           {
             label: 'Reservation',
             value: data.reservationId ? `${data.reservationId.slice(0, 8)}…` : 'None',

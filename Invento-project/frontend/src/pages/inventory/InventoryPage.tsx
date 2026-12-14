@@ -15,7 +15,7 @@ import {
   Th,
 } from '../../components/ui'
 import { describeError } from '../../lib/api'
-import { formatCurrency, formatDateTime } from '../../lib/format'
+import { formatCurrency, formatDayTime } from '../../lib/format'
 import { useInventory, useWarehouses } from '../../lib/hooks'
 
 export function InventoryPage() {
@@ -40,6 +40,13 @@ export function InventoryPage() {
       <PageHeader
         title="Stock overview"
         description="On-hand, reserved and available quantities per product and warehouse."
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {inventory.data?.totalElements ?? 0}{' '}
+            {(inventory.data?.totalElements ?? 0) === 1 ? 'stock balance' : 'stock balances'} · all
+            warehouses
+          </span>
+        }
         actions={
           <div className="flex gap-2">
             <Link to="/inventory/receipts">
@@ -140,7 +147,9 @@ export function InventoryPage() {
                     {balance.lowStock ? 'Low' : 'Healthy'}
                   </Badge>
                 </Td>
-                <Td className="text-xs text-ink-500">{formatDateTime(balance.updatedAt)}</Td>
+                <Td className="whitespace-nowrap text-[12px] text-ink-500">
+                  {formatDayTime(balance.updatedAt)}
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -153,6 +162,7 @@ export function InventoryPage() {
             page={inventory.data.page}
             totalPages={inventory.data.totalPages}
             totalElements={inventory.data.totalElements}
+            pageSize={20}
             onPage={setPage}
           />
         </div>

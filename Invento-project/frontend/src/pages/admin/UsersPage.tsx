@@ -19,7 +19,7 @@ import {
   Th,
 } from '../../components/ui'
 import { api, describeError } from '../../lib/api'
-import { formatDateTime } from '../../lib/format'
+import { formatDayTime } from '../../lib/format'
 import { useUsers } from '../../lib/hooks'
 import type { Role, User } from '../../types'
 
@@ -73,6 +73,11 @@ export function UsersPage() {
       <PageHeader
         title="Users and roles"
         description="Create accounts and control access. Roles are enforced on every backend endpoint."
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {users.data?.totalElements ?? 0} accounts · bcrypt hashed
+          </span>
+        }
         actions={<Button onClick={() => setOpen(true)}>New user</Button>}
       />
 
@@ -100,7 +105,7 @@ export function UsersPage() {
             <tr>
               <Th>User</Th>
               <Th>Email</Th>
-              <Th>Roles</Th>
+              <Th className="w-56">Roles</Th>
               <Th>Status</Th>
               <Th>Last login</Th>
               <Th className="text-right">Actions</Th>
@@ -126,7 +131,9 @@ export function UsersPage() {
                 <Td>
                   <Badge tone={user.enabled ? 'green' : 'red'}>{user.enabled ? 'Enabled' : 'Disabled'}</Badge>
                 </Td>
-                <Td className="text-xs text-ink-500">{formatDateTime(user.lastLoginAt)}</Td>
+                <Td className="whitespace-nowrap text-[12px] text-ink-500">
+                  {formatDayTime(user.lastLoginAt)}
+                </Td>
                 <Td className="text-right">
                   <Button variant="secondary" onClick={() => toggleStatus.mutate(user)} disabled={toggleStatus.isPending}>
                     {user.enabled ? 'Disable' : 'Enable'}
@@ -144,6 +151,7 @@ export function UsersPage() {
             page={users.data.page}
             totalPages={users.data.totalPages}
             totalElements={users.data.totalElements}
+            pageSize={20}
             onPage={setPage}
           />
         </div>

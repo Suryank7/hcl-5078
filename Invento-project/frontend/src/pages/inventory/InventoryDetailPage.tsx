@@ -61,7 +61,7 @@ export function InventoryDetailPage() {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-2 text-sm font-semibold text-ink-900">Balances per warehouse</h2>
           {balances.length === 0 ? (
             <EmptyState title="No balances" description="This product has no stock recorded yet." />
@@ -98,7 +98,7 @@ export function InventoryDetailPage() {
           )}
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-2 text-sm font-semibold text-ink-900">Recent movements</h2>
           {movements.isLoading ? <LoadingState /> : null}
           {movements.data && movements.data.content.length === 0 ? (

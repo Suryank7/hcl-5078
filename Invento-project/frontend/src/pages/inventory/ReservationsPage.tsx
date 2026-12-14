@@ -13,7 +13,7 @@ import {
   Th,
 } from '../../components/ui'
 import { describeError } from '../../lib/api'
-import { formatDateTime, shortId } from '../../lib/format'
+import { formatDayTime, shortId } from '../../lib/format'
 import { useReservations } from '../../lib/hooks'
 
 const tones: Record<string, 'green' | 'blue' | 'slate' | 'red'> = {
@@ -33,6 +33,11 @@ export function ReservationsPage() {
       <PageHeader
         title="Stock reservations"
         description="Stock committed to orders but not yet shipped. Reservations are released on cancellation and expire automatically."
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {reservations.data?.totalElements ?? 0} reservations · keyed by order number
+          </span>
+        }
       />
 
       <div className="mb-4">
@@ -86,8 +91,12 @@ export function ReservationsPage() {
                 <Td className="text-right">
                   {reservation.lines.reduce((total, line) => total + line.quantity, 0)}
                 </Td>
-                <Td className="text-xs text-ink-500">{formatDateTime(reservation.reservedAt)}</Td>
-                <Td className="text-xs text-ink-500">{formatDateTime(reservation.expiresAt)}</Td>
+                <Td className="whitespace-nowrap text-[12px] text-ink-500">
+                  {formatDayTime(reservation.reservedAt)}
+                </Td>
+                <Td className="whitespace-nowrap text-[12px] text-ink-500">
+                  {formatDayTime(reservation.expiresAt)}
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -100,6 +109,7 @@ export function ReservationsPage() {
             page={reservations.data.page}
             totalPages={reservations.data.totalPages}
             totalElements={reservations.data.totalElements}
+            pageSize={20}
             onPage={setPage}
           />
         </div>

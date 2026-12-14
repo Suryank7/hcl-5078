@@ -316,7 +316,9 @@ export function Pagination({
   return (
     <div className="flex flex-col items-center justify-between gap-3 border-t border-ink-200 px-4 py-2.5 sm:flex-row">
       <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-400">
-        Showing {from}–{to} of {totalElements.toLocaleString('en-IN')} records
+        {totalElements === 0
+          ? 'No records'
+          : `Showing ${from}–${to} of ${totalElements.toLocaleString('en-IN')} records`}
       </p>
       <div className="flex items-center gap-1">
         <Button variant="ghost" disabled={page === 0} onClick={() => onPage(page - 1)}>
@@ -403,7 +405,7 @@ export function SectionTabs({
   onChange: (tab: string) => void
 }) {
   return (
-    <div role="tablist" className="flex gap-1 border-b border-ink-200">
+    <div role="tablist" className="flex gap-1 rounded-t-[4px] border-x border-t border-ink-200 bg-ink-50/60 px-1">
       {tabs.map((tab) => (
         <button
           key={tab}
@@ -412,10 +414,10 @@ export function SectionTabs({
           aria-selected={tab === active}
           onClick={() => onChange(tab)}
           className={cn(
-            'label-mono -mb-px border-b-2 px-3 py-2.5 transition',
+            'label-mono px-3.5 py-2.5 transition',
             tab === active
-              ? 'border-brand-600 text-ink-900'
-              : 'border-transparent text-ink-400 hover:text-ink-700',
+              ? 'border-b-2 border-brand-600 bg-white text-ink-900'
+              : 'border-b-2 border-transparent text-ink-400 hover:text-ink-700',
           )}
         >
           {tab}

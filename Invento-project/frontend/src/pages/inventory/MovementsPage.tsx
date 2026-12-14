@@ -13,7 +13,7 @@ import {
   Th,
 } from '../../components/ui'
 import { describeError } from '../../lib/api'
-import { formatDateTime } from '../../lib/format'
+import { formatDayTime } from '../../lib/format'
 import { useMovements, useWarehouses } from '../../lib/hooks'
 
 const movementTones: Record<string, 'green' | 'amber' | 'blue' | 'slate'> = {
@@ -35,6 +35,11 @@ export function MovementsPage() {
       <PageHeader
         title="Stock movements"
         description="Append-only physical stock movement ledger."
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {movements.data?.totalElements ?? 0} ledger entries · newest first
+          </span>
+        }
         actions={
           <ExportButton
             filename="stock-movements.csv"
@@ -107,7 +112,9 @@ export function MovementsPage() {
                 <Td className="text-xs text-ink-600">{movement.referenceId ?? movement.referenceType ?? '—'}</Td>
                 <Td className="max-w-xs whitespace-normal text-xs text-ink-600">{movement.reason ?? '—'}</Td>
                 <Td className="text-xs">{movement.performedByName ?? movement.performedBy}</Td>
-                <Td className="text-xs text-ink-500">{formatDateTime(movement.createdAt)}</Td>
+                <Td className="whitespace-nowrap text-[12px] text-ink-500">
+                  {formatDayTime(movement.createdAt)}
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -120,6 +127,7 @@ export function MovementsPage() {
             page={movements.data.page}
             totalPages={movements.data.totalPages}
             totalElements={movements.data.totalElements}
+            pageSize={25}
             onPage={setPage}
           />
         </div>

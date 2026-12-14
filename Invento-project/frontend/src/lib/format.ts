@@ -43,6 +43,19 @@ export function formatDay(value: string | null | undefined): string {
   }).format(date)
 }
 
+/* Day plus clock time for ledger rows: "Today 20:44" or "14 Dec 2026 20:44". */
+export function formatDayTime(value: string | null | undefined): string {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  const time = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date)
+  return `${formatDay(value)} ${time}`
+}
+
 export function humanise(value: string): string {
   return value
     .toLowerCase()

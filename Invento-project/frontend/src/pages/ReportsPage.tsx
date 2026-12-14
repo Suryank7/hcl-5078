@@ -67,7 +67,7 @@ export function ReportsPage() {
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-2 text-sm font-semibold text-ink-900">Stock by warehouse</h2>
           <TableShell>
             <thead>
@@ -103,7 +103,7 @@ export function ReportsPage() {
           </p>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-2 text-sm font-semibold text-ink-900">Orders by status</h2>
           <TableShell>
             <thead>

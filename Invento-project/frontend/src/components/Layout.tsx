@@ -97,7 +97,7 @@ export function Layout() {
   }
 
   const nav = (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
+    <nav className="scrollbar-hidden flex-1 space-y-5 overflow-y-auto px-3 pb-6">
       {navigation.map((group) => {
         const items = group.items.filter((item) => !item.roles || hasRole(...item.roles))
         if (items.length === 0) return null
@@ -229,7 +229,7 @@ export function Layout() {
             </div>
           </div>
           {menuOpen ? (
-            <div className="max-h-[70vh] overflow-y-auto border-t border-ink-200 bg-ink-950 pb-4 pt-3 lg:hidden">
+            <div className="scrollbar-hidden max-h-[70vh] overflow-y-auto border-t border-ink-200 bg-ink-950 pb-4 pt-3 lg:hidden">
               {nav}
             </div>
           ) : null}

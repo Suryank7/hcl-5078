@@ -81,7 +81,8 @@ export function OrdersPage() {
         }
         meta={
           <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
-            {orders.data?.totalElements ?? 0} orders · admin and order manager write · viewer reads
+            {orders.data?.totalElements ?? 0}{' '}
+            {(orders.data?.totalElements ?? 0) === 1 ? 'order' : 'orders'} · admin and order manager write · viewer reads
           </span>
         }
       />
@@ -151,7 +152,9 @@ export function OrdersPage() {
                   <Link to={`/orders/${order.orderId}`} className="font-mono text-[12px] font-medium text-ink-900 hover:text-brand-700">
                     {order.orderNumber}
                   </Link>
-                  <p className="text-xs text-ink-500">{order.items.length} line(s)</p>
+                  <p className="text-xs text-ink-500">
+                    {order.items.length} {order.items.length === 1 ? 'line' : 'lines'}
+                  </p>
                 </Td>
                 <Td>
                   <Badge tone={tones[order.status] ?? 'slate'}>{humanise(order.status)}</Badge>

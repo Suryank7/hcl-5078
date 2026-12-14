@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  ErrorState,
   LoadingState,
   PageHeader,
   Pagination,
@@ -13,7 +14,7 @@ import {
   Th,
 } from '../components/ui'
 import { api, describeError } from '../lib/api'
-import { formatDateTime } from '../lib/format'
+import { formatDayTime } from '../lib/format'
 import { useNotifications } from '../lib/hooks'
 
 export function NotificationsPage() {
@@ -34,6 +35,11 @@ export function NotificationsPage() {
       <PageHeader
         title="Notifications"
         description="Order and stock events processed from the message broker, plus system alerts."
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {notifications.data?.totalElements ?? 0} notifications · newest first
+          </span>
+        }
       />
 
       <div className="mb-4">
@@ -84,7 +90,9 @@ export function NotificationsPage() {
                     {notification.status === 'UNREAD' ? 'Unread' : 'Read'}
                   </Badge>
                 </Td>
-                <Td className="text-xs text-ink-500">{formatDateTime(notification.createdAt)}</Td>
+                <Td className="whitespace-nowrap text-[12px] text-ink-500">
+                  {formatDayTime(notification.createdAt)}
+                </Td>
                 <Td className="text-right">
                   {notification.status === 'UNREAD' ? (
                     <Button
@@ -102,16 +110,20 @@ export function NotificationsPage() {
         </TableShell>
       ) : null}
 
-      {notifications.error ? (
-        <p className="mt-3 text-sm text-rose-600">{describeError(notifications.error)}</p>
+      {notifications.isError ? (
+        <ErrorState
+          message={describeError(notifications.error)}
+          onRetry={() => notifications.refetch()}
+        />
       ) : null}
 
-      {notifications.data ? (
+      {notifications.data && notifications.data.content.length > 0 ? (
         <div className="mt-4">
           <Pagination
             page={notifications.data.page}
             totalPages={notifications.data.totalPages}
             totalElements={notifications.data.totalElements}
+            pageSize={20}
             onPage={setPage}
           />
         </div>

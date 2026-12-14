@@ -96,15 +96,17 @@ export function RolesPage() {
         }
       />
 
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Input
-          value={q}
-          onChange={(event) => setQ(event.target.value)}
-          placeholder="Search role or scope"
-          aria-label="Search roles"
-          className="sm:max-w-xs"
-        />
-      </div>
+      {tab === 'Roles' ? (
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Input
+            value={q}
+            onChange={(event) => setQ(event.target.value)}
+            placeholder="Search role or scope"
+            aria-label="Search roles"
+            className="sm:max-w-xs"
+          />
+        </div>
+      ) : null}
 
       <SectionTabs tabs={['Roles', 'Assignment summary']} active={tab} onChange={setTab} />
 
