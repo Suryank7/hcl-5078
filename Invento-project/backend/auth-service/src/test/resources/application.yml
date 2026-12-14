@@ -14,6 +14,10 @@ spring:
     discovery:
       enabled: false
 
+app:
+  demo-users:
+    enabled: true
+
 eureka:
   client:
     enabled: false

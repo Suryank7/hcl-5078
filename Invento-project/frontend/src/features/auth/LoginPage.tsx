@@ -7,6 +7,11 @@ import { useAuth } from '../../app/AuthProvider'
 import { Button, Field, Input, Spinner } from '../../components/ui'
 import { describeError } from '../../lib/api'
 
+// The development account list is a local aid. A production build hides it unless
+// VITE_SHOW_DEMO_ACCOUNTS=true is set at build time.
+const showDevAccounts =
+  import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
+
 const schema = z.object({
   username: z.string().min(1, 'Enter your username or email'),
   password: z.string().min(1, 'Enter your password'),
@@ -169,8 +174,9 @@ export function LoginPage() {
               </Button>
             </form>
 
-            <div className="border-t border-ink-200 bg-ink-50 px-5 py-3">
-              <p className="label-mono">Local development accounts</p>
+            {showDevAccounts ? (
+              <div className="border-t border-ink-200 bg-ink-50 px-5 py-3">
+                <p className="label-mono">Local development accounts</p>
               <dl className="mt-1.5 space-y-1 font-mono text-[10px] text-ink-500">
                 <div className="flex justify-between gap-3">
                   <dt>admin</dt>
@@ -188,8 +194,9 @@ export function LoginPage() {
                   <dt>viewer</dt>
                   <dd>Viewer@12345 · VIEWER</dd>
                 </div>
-              </dl>
-            </div>
+                </dl>
+              </div>
+            ) : null}
           </div>
 
           <p className="mt-3 text-center font-mono text-[9px] uppercase tracking-[0.16em] text-ink-400">

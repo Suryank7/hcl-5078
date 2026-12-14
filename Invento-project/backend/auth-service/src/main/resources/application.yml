@@ -39,6 +39,10 @@ app:
     access-token-ttl: ${JWT_TTL:PT8H}
   cors:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  demo-users:
+    enabled: ${DEMO_USERS_ENABLED:false}
+  bootstrap-admin:
+    password: ${ADMIN_PASSWORD:}
 
 springdoc:
   api-docs:

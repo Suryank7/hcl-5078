@@ -68,6 +68,8 @@ and check `AUTH-SERVICE`, `CATALOG-SERVICE`, `INVENTORY-SERVICE`, `ORDER-SERVICE
 | `RESERVATION_TTL` | inventory | default `PT2H` |
 | `RESERVATION_EXPIRY_ENABLED` | inventory | default true |
 | `FRONTEND_ORIGIN` | all services | CORS allow-list |
+| `DEMO_USERS_ENABLED` | auth | seeds the four development accounts; default false |
+| `ADMIN_PASSWORD` | auth | creates one admin on first start; remove it after that |
 | `VITE_API_BASE_URL` | frontend build | empty = relative `/api` via nginx |
 
 Never commit `.env`. Rotate `JWT_SECRET` and `INTERNAL_API_KEY` per environment.
@@ -81,7 +83,11 @@ Never commit `.env`. Rotate `JWT_SECRET` and `INTERNAL_API_KEY` per environment.
 - Scale stateless services; the reservation logic already relies on the database, not on
   instance memory.
 - Add the transactional outbox before calling the event flow production-ready.
-- The demo users seeded by `auth-service` must be disabled or removed.
+- Demo users are off by default; `docs/production.md` has the full host checklist,
+  including TLS, backups and one database user per schema.
+- Start the hardened stack with
+  `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build`
+  after you set `TLS_CERT_DIR` and the secrets.
 
 ## Troubleshooting
 

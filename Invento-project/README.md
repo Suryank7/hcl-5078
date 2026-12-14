@@ -107,7 +107,8 @@ npm run dev      # http://127.0.0.1:5173, proxies /api to the gateway
 
 ## Development users
 
-`auth-service` seeds these accounts on first start (only when no users exist):
+`auth-service` seeds these accounts on first start only when `DEMO_USERS_ENABLED=true` is set
+(and only when no users exist):
 
 | Username | Password | Role | Powers |
 | --- | --- | --- | --- |
@@ -116,8 +117,11 @@ npm run dev      # http://127.0.0.1:5173, proxies /api to the gateway
 | `order.manager` | `Order@12345` | ORDER_MANAGER | create, process, cancel, fulfil orders |
 | `viewer` | `Viewer@12345` | VIEWER | read-only |
 
-Change or remove these accounts outside local development. Passwords are stored as BCrypt
-hashes; plaintext passwords are never stored.
+For a real deployment, leave `DEMO_USERS_ENABLED` unset and set `ADMIN_PASSWORD` instead.
+The service then creates one admin account with that password on first start; remove the
+variable after that. Passwords are stored as BCrypt hashes; plaintext passwords are never stored.
+`docs/production.md` lists the remaining host steps: TLS, secrets, backups and one database
+user per schema.
 
 ## Console design
 

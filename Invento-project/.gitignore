@@ -15,6 +15,12 @@ frontend/node_modules/
 .DS_Store
 Thumbs.db
 
+# Backups and TLS material
+backups/
+infrastructure/nginx/certs/
+*.crt
+*.key
+
 # Logs and test output
 *.log
 backend/**/target/surefire-reports/

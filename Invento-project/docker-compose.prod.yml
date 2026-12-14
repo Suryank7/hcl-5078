@@ -1,0 +1,60 @@
+# Production overlay for docker-compose.yml.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# What it changes:
+# - Only the console is reachable from outside. MySQL, Kafka, Eureka, the gateway and the
+#   services stay on the private compose network.
+# - The console serves HTTPS and redirects HTTP to it.
+# - Containers restart on failure and on host reboot.
+#
+# What you must supply before starting:
+# - TLS_CERT_DIR on the host, with tls.crt and tls.key inside.
+# - .env with real secrets (JWT_SECRET, INTERNAL_API_KEY, DB_PASSWORD,
+#   MYSQL_ROOT_PASSWORD, ADMIN_PASSWORD) and DEMO_USERS_ENABLED=false.
+
+services:
+  mysql:
+    ports: !reset []
+    restart: unless-stopped
+
+  kafka:
+    ports: !reset []
+    restart: unless-stopped
+
+  eureka-server:
+    ports: !reset []
+    restart: unless-stopped
+
+  auth-service:
+    ports: !reset []
+    restart: unless-stopped
+
+  catalog-service:
+    ports: !reset []
+    restart: unless-stopped
+
+  inventory-service:
+    ports: !reset []
+    restart: unless-stopped
+
+  order-service:
+    ports: !reset []
+    restart: unless-stopped
+
+  notification-service:
+    ports: !reset []
+    restart: unless-stopped
+
+  api-gateway:
+    ports: !reset []
+    restart: unless-stopped
+
+  frontend:
+    restart: unless-stopped
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ${TLS_CERT_DIR:?set TLS_CERT_DIR to the certificate directory}:/etc/nginx/certs:ro
+      - ./infrastructure/nginx/https.conf:/etc/nginx/conf.d/default.conf:ro

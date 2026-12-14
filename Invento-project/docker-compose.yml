@@ -88,6 +88,9 @@ services:
       <<: *service-env
       SERVER_PORT: 8081
       DB_NAME: inventory_auth
+      # Off by default: a production start creates one admin from ADMIN_PASSWORD instead.
+      DEMO_USERS_ENABLED: ${DEMO_USERS_ENABLED:-false}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     mem_limit: 512m
     depends_on:
       mysql: { condition: service_healthy }
