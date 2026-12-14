@@ -74,7 +74,7 @@ export function ReservationsPage() {
               <Th>Expires</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {reservations.data.content.map((reservation) => (
               <tr key={reservation.reservationId}>
                 <Td className="font-mono text-xs">{shortId(reservation.reservationId)}</Td>
@@ -86,8 +86,8 @@ export function ReservationsPage() {
                 <Td className="text-right">
                   {reservation.lines.reduce((total, line) => total + line.quantity, 0)}
                 </Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(reservation.reservedAt)}</Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(reservation.expiresAt)}</Td>
+                <Td className="text-xs text-ink-500">{formatDateTime(reservation.reservedAt)}</Td>
+                <Td className="text-xs text-ink-500">{formatDateTime(reservation.expiresAt)}</Td>
               </tr>
             ))}
           </tbody>
@@ -105,7 +105,7 @@ export function ReservationsPage() {
         </div>
       ) : null}
 
-      <p className="mt-4 text-xs text-slate-500">
+      <p className="mt-4 text-xs text-ink-500">
         Need the order for a reservation? Open <Link to="/orders" className="text-brand-600 hover:underline">Orders</Link>.
       </p>
     </div>

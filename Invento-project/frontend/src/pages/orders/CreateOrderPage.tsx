@@ -103,7 +103,12 @@ export function CreateOrderPage() {
     <div>
       <PageHeader
         title="Create order"
-        description="The order is stored as PENDING_STOCK, then confirmed only when every line is reserved."
+        description="Compose order lines and request all-or-nothing stock reservation."
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            Order becomes CONFIRMED only after every line is reserved
+          </span>
+        }
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -132,7 +137,7 @@ export function CreateOrderPage() {
 
           <div className="mt-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">Order lines</h2>
+              <h2 className="text-sm font-semibold text-ink-900">Order lines</h2>
               <Button
                 variant="secondary"
                 onClick={() => setLines((current) => [...current, { productId: '', quantity: 1 }])}
@@ -151,7 +156,7 @@ export function CreateOrderPage() {
                 const available = line.productId ? availability.get(line.productId) : undefined
                 const insufficient = available !== undefined && line.quantity > available
                 return (
-                  <div key={index} className="grid gap-3 rounded-lg border border-slate-200 p-3 sm:grid-cols-12">
+                  <div key={index} className="grid gap-3 rounded-lg border border-ink-200 p-3 sm:grid-cols-12">
                     <div className="sm:col-span-7">
                       <Select
                         value={line.productId}
@@ -166,7 +171,7 @@ export function CreateOrderPage() {
                         ))}
                       </Select>
                       {line.productId ? (
-                        <p className={`mt-1 text-xs ${insufficient ? 'text-rose-600' : 'text-slate-500'}`}>
+                        <p className={`mt-1 text-xs ${insufficient ? 'text-rose-600' : 'text-ink-500'}`}>
                           {available === undefined
                             ? 'No stock recorded in this warehouse yet'
                             : `${available} available in the selected warehouse`}
@@ -192,7 +197,7 @@ export function CreateOrderPage() {
                       </Button>
                     </div>
                     {product ? (
-                      <p className="text-xs text-slate-500 sm:col-span-12">
+                      <p className="text-xs text-ink-500 sm:col-span-12">
                         Line total {formatCurrency(product.unitPrice * (line.quantity || 0))}
                       </p>
                     ) : null}
@@ -227,22 +232,22 @@ export function CreateOrderPage() {
         </Card>
 
         <Card className="h-fit p-6">
-          <h2 className="text-sm font-semibold text-slate-900">Summary</h2>
+          <h2 className="text-sm font-semibold text-ink-900">Summary</h2>
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between">
-              <dt className="text-slate-500">Lines</dt>
+              <dt className="text-ink-500">Lines</dt>
               <dd className="font-medium">{lines.filter((line) => line.productId).length}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-slate-500">Units</dt>
+              <dt className="text-ink-500">Units</dt>
               <dd className="font-medium">{lines.reduce((sum, line) => sum + (line.quantity || 0), 0)}</dd>
             </div>
-            <div className="flex justify-between border-t border-slate-200 pt-2">
-              <dt className="text-slate-500">Subtotal</dt>
+            <div className="flex justify-between border-t border-ink-200 pt-2">
+              <dt className="text-ink-500">Subtotal</dt>
               <dd className="text-base font-semibold">{formatCurrency(total)}</dd>
             </div>
           </dl>
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-ink-500">
             Tax and shipping are zero in this release. Totals use the catalogue price at order time.
           </p>
           <Button
@@ -255,9 +260,14 @@ export function CreateOrderPage() {
             }}
           >
             {createOrder.isPending ? <Spinner className="border-white/40 border-t-white" /> : null}
-            Create and reserve stock
+            {createOrder.isPending ? 'Reserving stock…' : 'Create and reserve stock'}
           </Button>
-          <p className="mt-2 text-center text-[11px] text-slate-400">
+          {createOrder.isPending ? (
+            <p className="mt-2 text-center font-mono text-[10px] uppercase tracking-[0.1em] text-brand-700">
+              Reserving every line — waiting for inventory
+            </p>
+          ) : null}
+          <p className="mt-2 text-center text-[11px] text-ink-400">
             Request key {idempotencyKey.current.slice(0, 22)}…
           </p>
         </Card>

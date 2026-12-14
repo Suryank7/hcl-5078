@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useToast } from '../../components/Toast'
 import {
@@ -11,6 +11,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  ExportButton,
   Field,
   Input,
   LoadingState,
@@ -24,7 +25,7 @@ import {
   Th,
 } from '../../components/ui'
 import { api, describeError } from '../../lib/api'
-import { formatCurrency, formatDateTime } from '../../lib/format'
+import { formatCurrency, formatDay } from '../../lib/format'
 import { useCategories, useProducts, useSuppliers } from '../../lib/hooks'
 import type { Product } from '../../types'
 
@@ -47,8 +48,9 @@ export function ProductsPage() {
   const { notify } = useToast()
   const queryClient = useQueryClient()
 
+  const [searchParams, setSearchParams] = useSearchParams()
+  const q = searchParams.get('q') ?? ''
   const [page, setPage] = useState(0)
-  const [q, setQ] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [editing, setEditing] = useState<Product | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
@@ -121,9 +123,28 @@ export function ProductsPage() {
         title="Products"
         description="Catalogue master data with SKU uniqueness, pricing and reorder levels."
         actions={
-          canWrite ? (
-            <Button onClick={openCreate}>New product</Button>
-          ) : undefined
+          <>
+            <ExportButton
+              filename="products.csv"
+              rows={[
+                ['SKU', 'Product', 'Category', 'Unit price', 'Reorder level', 'Status'],
+                ...(products.data?.content ?? []).map((product) => [
+                  product.sku,
+                  product.name,
+                  product.categoryName ?? '',
+                  product.unitPrice,
+                  product.reorderLevel,
+                  product.active ? 'ACTIVE' : 'INACTIVE',
+                ]),
+              ]}
+            />
+            {canWrite ? <Button onClick={openCreate}>+ Create</Button> : null}
+          </>
+        }
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {products.data?.totalElements ?? 0} products · all roles read · write actions admin
+          </span>
         }
       />
 
@@ -132,7 +153,10 @@ export function ProductsPage() {
           placeholder="Search by name or SKU"
           value={q}
           onChange={(event) => {
-            setQ(event.target.value)
+            const next = new URLSearchParams(searchParams)
+            if (event.target.value) next.set('q', event.target.value)
+            else next.delete('q')
+            setSearchParams(next, { replace: true })
             setPage(0)
           }}
           className="sm:max-w-xs"
@@ -183,12 +207,12 @@ export function ProductsPage() {
               <Th className="text-right">Actions</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {products.data.content.map((product) => (
-              <tr key={product.id} className="hover:bg-slate-50/60">
+              <tr key={product.id} className="hover:bg-ink-50/60">
                 <Td className="font-mono text-xs">{product.sku}</Td>
                 <Td>
-                  <Link to={`/products/${product.id}`} className="font-medium text-slate-800 hover:text-brand-600">
+                  <Link to={`/products/${product.id}`} className="font-medium text-ink-800 hover:text-brand-600">
                     {product.name}
                   </Link>
                 </Td>
@@ -198,7 +222,7 @@ export function ProductsPage() {
                 <Td>
                   <Badge tone={product.active ? 'green' : 'slate'}>{product.active ? 'Active' : 'Inactive'}</Badge>
                 </Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(product.updatedAt)}</Td>
+                <Td className="text-[12px] text-ink-500">{formatDay(product.updatedAt)}</Td>
                 <Td className="text-right">
                   {canWrite ? (
                     <div className="flex justify-end gap-2">
@@ -283,8 +307,8 @@ export function ProductsPage() {
           <Field label="Description" htmlFor="description" error={errors.description?.message}>
             <Textarea id="description" {...register('description')} />
           </Field>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" {...register('active')} className="h-4 w-4 rounded border-slate-300" />
+          <label className="flex items-center gap-2 text-sm text-ink-700">
+            <input type="checkbox" {...register('active')} className="h-4 w-4 rounded border-ink-300" />
             Active (available for ordering)
           </label>
         </form>

@@ -23,35 +23,35 @@ export function ProfilePage() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Account</h2>
+          <h2 className="text-sm font-semibold text-ink-900">Account</h2>
           <dl className="mt-4 space-y-3 text-sm">
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Username</dt>
-              <dd className="mt-0.5 font-medium text-slate-800">{user?.username}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Username</dt>
+              <dd className="mt-0.5 font-medium text-ink-800">{user?.username}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Full name</dt>
-              <dd className="mt-0.5 text-slate-800">{user?.fullName ?? '—'}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Full name</dt>
+              <dd className="mt-0.5 text-ink-800">{user?.fullName ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Email</dt>
-              <dd className="mt-0.5 text-slate-800">{user?.email}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Email</dt>
+              <dd className="mt-0.5 text-ink-800">{user?.email}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Status</dt>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Status</dt>
               <dd className="mt-0.5">
                 <Badge tone={user?.enabled ? 'green' : 'red'}>{user?.enabled ? 'Enabled' : 'Disabled'}</Badge>
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Last login</dt>
-              <dd className="mt-0.5 text-slate-800">{formatDateTime(user?.lastLoginAt)}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Last login</dt>
+              <dd className="mt-0.5 text-ink-800">{formatDateTime(user?.lastLoginAt)}</dd>
             </div>
           </dl>
         </Card>
 
         <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Roles and session</h2>
+          <h2 className="text-sm font-semibold text-ink-900">Roles and session</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             {(user?.roles ?? []).map((role) => (
               <Badge key={role} tone="indigo">
@@ -59,10 +59,10 @@ export function ProfilePage() {
               </Badge>
             ))}
           </div>
-          <p className="mt-4 text-sm text-slate-600">
+          <p className="mt-4 text-sm text-ink-600">
             Access token expires at {formatDateTime(session?.expiresAt)}. Sign out and sign in again to renew it.
           </p>
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-ink-500">
             Role permissions are enforced by the backend. Hiding a button in this interface is only a
             convenience and does not grant or remove access.
           </p>

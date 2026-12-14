@@ -60,15 +60,15 @@ export function ReportsPage() {
           ['Stock value', formatCurrency(totals.value)],
         ].map(([label, value]) => (
           <Card key={label} className="p-5">
-            <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
+            <p className="text-xs uppercase tracking-wide text-ink-500">{label}</p>
+            <p className="mt-1 text-2xl font-semibold text-ink-900">{value}</p>
           </Card>
         ))}
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <div>
-          <h2 className="mb-2 text-sm font-semibold text-slate-900">Stock by warehouse</h2>
+          <h2 className="mb-2 text-sm font-semibold text-ink-900">Stock by warehouse</h2>
           <TableShell>
             <thead>
               <tr>
@@ -80,10 +80,10 @@ export function ReportsPage() {
                 <Th className="text-right">Low stock</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-ink-100">
               {[...byWarehouse.values()].map((entry) => (
                 <tr key={entry.name}>
-                  <Td className="font-medium text-slate-800">{entry.name}</Td>
+                  <Td className="font-medium text-ink-800">{entry.name}</Td>
                   <Td className="text-right">{formatNumber(entry.onHand)}</Td>
                   <Td className="text-right">{formatNumber(entry.reserved)}</Td>
                   <Td className="text-right">{formatNumber(entry.available)}</Td>
@@ -93,18 +93,18 @@ export function ReportsPage() {
               ))}
               {byWarehouse.size === 0 ? (
                 <tr>
-                  <Td className="py-6 text-center text-slate-500">No stock recorded.</Td>
+                  <Td className="py-6 text-center text-ink-500">No stock recorded.</Td>
                 </tr>
               ) : null}
             </tbody>
           </TableShell>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-ink-500">
             Value uses the current catalogue price × on-hand quantity for the first 100 balances.
           </p>
         </div>
 
         <div>
-          <h2 className="mb-2 text-sm font-semibold text-slate-900">Orders by status</h2>
+          <h2 className="mb-2 text-sm font-semibold text-ink-900">Orders by status</h2>
           <TableShell>
             <thead>
               <tr>
@@ -113,7 +113,7 @@ export function ReportsPage() {
                 <Th className="text-right">Share</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-ink-100">
               {statuses.map((status) => {
                 const count = counts[status] ?? 0
                 const total = counts.TOTAL ?? 0
@@ -125,7 +125,7 @@ export function ReportsPage() {
                   </tr>
                 )
               })}
-              <tr className="bg-slate-50 font-semibold">
+              <tr className="bg-ink-50 font-semibold">
                 <Td>Total</Td>
                 <Td className="text-right">{counts.TOTAL ?? 0}</Td>
                 <Td className="text-right">100%</Td>

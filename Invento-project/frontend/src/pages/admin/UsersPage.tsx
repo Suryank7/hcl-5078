@@ -106,12 +106,12 @@ export function UsersPage() {
               <Th className="text-right">Actions</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {users.data.content.map((user) => (
               <tr key={user.id}>
                 <Td>
-                  <p className="font-medium text-slate-800">{user.username}</p>
-                  <p className="text-xs text-slate-500">{user.fullName ?? '—'}</p>
+                  <p className="font-medium text-ink-800">{user.username}</p>
+                  <p className="text-xs text-ink-500">{user.fullName ?? '—'}</p>
                 </Td>
                 <Td>{user.email}</Td>
                 <Td>
@@ -126,7 +126,7 @@ export function UsersPage() {
                 <Td>
                   <Badge tone={user.enabled ? 'green' : 'red'}>{user.enabled ? 'Enabled' : 'Disabled'}</Badge>
                 </Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(user.lastLoginAt)}</Td>
+                <Td className="text-xs text-ink-500">{formatDateTime(user.lastLoginAt)}</Td>
                 <Td className="text-right">
                   <Button variant="secondary" onClick={() => toggleStatus.mutate(user)} disabled={toggleStatus.isPending}>
                     {user.enabled ? 'Disable' : 'Enable'}
@@ -179,11 +179,11 @@ export function UsersPage() {
             </Field>
           </div>
           <fieldset>
-            <legend className="mb-2 text-sm font-medium text-slate-700">Roles</legend>
+            <legend className="mb-2 text-sm font-medium text-ink-700">Roles</legend>
             <div className="grid gap-2 sm:grid-cols-2">
               {allRoles.map((role) => (
-                <label key={role} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                  <input type="checkbox" value={role} {...register('roles')} className="h-4 w-4 rounded border-slate-300" />
+                <label key={role} className="flex items-center gap-2 rounded-lg border border-ink-200 px-3 py-2 text-sm">
+                  <input type="checkbox" value={role} {...register('roles')} className="h-4 w-4 rounded border-ink-300" />
                   {role}
                 </label>
               ))}

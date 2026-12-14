@@ -71,20 +71,20 @@ export function NotificationsPage() {
               <Th className="text-right">Action</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {notifications.data.content.map((notification) => (
               <tr key={notification.id}>
                 <Td>
-                  <p className="font-medium text-slate-800">{notification.subject}</p>
-                  <p className="text-xs text-slate-500">{notification.eventType}</p>
+                  <p className="font-medium text-ink-800">{notification.subject}</p>
+                  <p className="text-xs text-ink-500">{notification.eventType}</p>
                 </Td>
-                <Td className="max-w-md whitespace-normal text-slate-600">{notification.message}</Td>
+                <Td className="max-w-md whitespace-normal text-ink-600">{notification.message}</Td>
                 <Td>
                   <Badge tone={notification.status === 'UNREAD' ? 'amber' : 'slate'}>
                     {notification.status === 'UNREAD' ? 'Unread' : 'Read'}
                   </Badge>
                 </Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(notification.createdAt)}</Td>
+                <Td className="text-xs text-ink-500">{formatDateTime(notification.createdAt)}</Td>
                 <Td className="text-right">
                   {notification.status === 'UNREAD' ? (
                     <Button

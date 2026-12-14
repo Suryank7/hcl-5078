@@ -32,10 +32,10 @@ export function ProductDetailPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-slate-900">Catalogue record</h2>
+          <h2 className="text-sm font-semibold text-ink-900">Catalogue record</h2>
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Status</dt>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Status</dt>
               <dd className="mt-1">
                 <Badge tone={product.data.active ? 'green' : 'slate'}>
                   {product.data.active ? 'Active' : 'Inactive'}
@@ -43,34 +43,34 @@ export function ProductDetailPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Category</dt>
-              <dd className="mt-1 text-sm text-slate-800">{product.data.categoryName ?? '—'}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Category</dt>
+              <dd className="mt-1 text-sm text-ink-800">{product.data.categoryName ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Supplier</dt>
-              <dd className="mt-1 text-sm text-slate-800">{product.data.supplierName ?? '—'}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Supplier</dt>
+              <dd className="mt-1 text-sm text-ink-800">{product.data.supplierName ?? '—'}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Unit price</dt>
-              <dd className="mt-1 text-sm text-slate-800">{formatCurrency(product.data.unitPrice)}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Unit price</dt>
+              <dd className="mt-1 text-sm text-ink-800">{formatCurrency(product.data.unitPrice)}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Reorder level</dt>
-              <dd className="mt-1 text-sm text-slate-800">{product.data.reorderLevel}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Reorder level</dt>
+              <dd className="mt-1 text-sm text-ink-800">{product.data.reorderLevel}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Last updated</dt>
-              <dd className="mt-1 text-sm text-slate-800">{formatDateTime(product.data.updatedAt)}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-500">Last updated</dt>
+              <dd className="mt-1 text-sm text-ink-800">{formatDateTime(product.data.updatedAt)}</dd>
             </div>
           </dl>
           {product.data.description ? (
-            <p className="mt-4 whitespace-pre-line text-sm text-slate-600">{product.data.description}</p>
+            <p className="mt-4 whitespace-pre-line text-sm text-ink-600">{product.data.description}</p>
           ) : null}
         </Card>
 
         <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Stock summary</h2>
-          <p className="mt-3 text-sm text-slate-600">
+          <h2 className="text-sm font-semibold text-ink-900">Stock summary</h2>
+          <p className="mt-3 text-sm text-ink-600">
             {balances.length === 0
               ? 'This product has no stock balance yet. Receive stock to start tracking it.'
               : `${balances.length} warehouse balance(s) recorded.`}
@@ -82,7 +82,7 @@ export function ProductDetailPage() {
       </div>
 
       <div className="mt-6">
-        <h2 className="mb-2 text-sm font-semibold text-slate-900">Stock by warehouse</h2>
+        <h2 className="mb-2 text-sm font-semibold text-ink-900">Stock by warehouse</h2>
         {inventory.isLoading ? <LoadingState /> : null}
         {balances.length === 0 && !inventory.isLoading ? (
           <EmptyState title="No stock balances" description="Receive stock for this product in a warehouse." />
@@ -98,7 +98,7 @@ export function ProductDetailPage() {
                 <Th>State</Th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-ink-100">
               {balances.map((balance) => (
                 <tr key={balance.id}>
                   <Td>{warehouseNames.get(balance.warehouseId) ?? balance.warehouseName ?? folder(balance.warehouseId)[0]?.warehouseId}</Td>

@@ -54,15 +54,15 @@ export function InventoryDetailPage() {
           ['Stock value', formatCurrency(totals.value)],
         ].map(([label, value]) => (
           <Card key={String(label)} className="p-5">
-            <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
-            <p className="mt-1 text-2xl font-semibold text-slate-900">{value}</p>
+            <p className="text-xs uppercase tracking-wide text-ink-500">{label}</p>
+            <p className="mt-1 text-2xl font-semibold text-ink-900">{value}</p>
           </Card>
         ))}
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <div>
-          <h2 className="mb-2 text-sm font-semibold text-slate-900">Balances per warehouse</h2>
+          <h2 className="mb-2 text-sm font-semibold text-ink-900">Balances per warehouse</h2>
           {balances.length === 0 ? (
             <EmptyState title="No balances" description="This product has no stock recorded yet." />
           ) : (
@@ -76,12 +76,12 @@ export function InventoryDetailPage() {
                   <Th>State</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-ink-100">
                 {balances.map((balance) => (
                   <tr key={balance.id}>
                     <Td>
                       {balance.warehouseCode}
-                      <p className="text-xs text-slate-500">{balance.warehouseName}</p>
+                      <p className="text-xs text-ink-500">{balance.warehouseName}</p>
                     </Td>
                     <Td className="text-right">{balance.onHandQty}</Td>
                     <Td className="text-right">{balance.reservedQty}</Td>
@@ -99,7 +99,7 @@ export function InventoryDetailPage() {
         </div>
 
         <div>
-          <h2 className="mb-2 text-sm font-semibold text-slate-900">Recent movements</h2>
+          <h2 className="mb-2 text-sm font-semibold text-ink-900">Recent movements</h2>
           {movements.isLoading ? <LoadingState /> : null}
           {movements.data && movements.data.content.length === 0 ? (
             <EmptyState title="No movements" description="Receipts, adjustments and shipments will appear here." />
@@ -114,7 +114,7 @@ export function InventoryDetailPage() {
                   <Th>When</Th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-ink-100">
                 {(movements.data?.content ?? []).map((movement) => (
                   <tr key={movement.id}>
                     <Td>
@@ -123,9 +123,9 @@ export function InventoryDetailPage() {
                       </Badge>
                     </Td>
                     <Td className="text-right">{movement.quantity}</Td>
-                    <Td className="text-xs text-slate-600">{movement.referenceId ?? movement.reason ?? '—'}</Td>
+                    <Td className="text-xs text-ink-600">{movement.referenceId ?? movement.reason ?? '—'}</Td>
                     <Td className="text-xs">{movement.performedByName ?? movement.performedBy}</Td>
-                    <Td className="text-xs text-slate-500">{formatDateTime(movement.createdAt)}</Td>
+                    <Td className="text-xs text-ink-500">{formatDateTime(movement.createdAt)}</Td>
                   </tr>
                 ))}
               </tbody>

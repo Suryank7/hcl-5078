@@ -96,17 +96,17 @@ export function CategoriesPage() {
               {canWrite ? <Th className="text-right">Actions</Th> : null}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {categories.data.content.map((category) => (
               <tr key={category.id}>
-                <Td className="font-medium text-slate-800">{category.name}</Td>
-                <Td className="max-w-md whitespace-normal text-slate-600">{category.description ?? '—'}</Td>
+                <Td className="font-medium text-ink-800">{category.name}</Td>
+                <Td className="max-w-md whitespace-normal text-ink-600">{category.description ?? '—'}</Td>
                 <Td>
                   <Badge tone={category.active ? 'green' : 'slate'}>
                     {category.active ? 'Active' : 'Inactive'}
                   </Badge>
                 </Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(category.updatedAt)}</Td>
+                <Td className="text-xs text-ink-500">{formatDateTime(category.updatedAt)}</Td>
                 {canWrite ? (
                   <Td className="text-right">
                     <Button variant="secondary" onClick={() => openEdit(category)}>
@@ -142,8 +142,8 @@ export function CategoriesPage() {
           <Field label="Description" htmlFor="categoryDescription">
             <Textarea id="categoryDescription" {...register('description')} />
           </Field>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" {...register('active')} className="h-4 w-4 rounded border-slate-300" />
+          <label className="flex items-center gap-2 text-sm text-ink-700">
+            <input type="checkbox" {...register('active')} className="h-4 w-4 rounded border-ink-300" />
             Active
           </label>
         </form>

@@ -119,16 +119,31 @@ npm run dev      # http://127.0.0.1:5173, proxies /api to the gateway
 Change or remove these accounts outside local development. Passwords are stored as BCrypt
 hashes; plaintext passwords are never stored.
 
+## Console design
+
+The React console follows `Enterprise_Inventory_Frontend_Design_Specification.pdf`: a dark
+ink frame with monospace micro-labels, register screens with record counts and CSV export,
+`DETAILS / RELATED RECORDS` tabs, stat strips, an operational trend chart built from
+movement counts, and the order state-machine trail on the order detail screen. Every value
+on screen comes from an API.
+
 ## Tests
 
 ```bash
 cd backend && mvn -B -ntp test     # 33 tests: unit, API and integration (H2)
 cd frontend && npm run typecheck && npm run build
+node postman/order-flow-check.mjs  # live order flow, 409 conflict, idempotency (19 checks)
 ```
 
 The backend test suite includes the mandatory concurrency scenario: 5 available units,
 two simultaneous requests for 4 and 3 units. Exactly one reservation succeeds, the other
 receives `409 INSUFFICIENT_STOCK`, and the balance never goes negative.
+
+`postman/order-flow-check.mjs` is an HTTP script for a running local stack (no Docker). It
+logs in, receives stock, creates an order and checks `CONFIRMED` plus the reservation,
+then an over-large order for the 409 `INSUFFICIENT_STOCK` case, an idempotent replay, and
+the cancel/release path. It needs the auth, catalog, inventory and order services; edit the
+four base URLs at the top if your ports differ.
 
 ## API
 

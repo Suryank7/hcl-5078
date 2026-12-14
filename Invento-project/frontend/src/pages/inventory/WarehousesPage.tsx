@@ -3,12 +3,14 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useToast } from '../../components/Toast'
 import {
   Badge,
   Button,
   EmptyState,
+  ExportButton,
   Field,
   Input,
   LoadingState,
@@ -73,7 +75,28 @@ export function WarehousesPage() {
       <PageHeader
         title="Warehouses"
         description="Stock locations. Warehouse codes must be unique."
-        actions={canWrite ? <Button onClick={openCreate}>New warehouse</Button> : undefined}
+        actions={
+          <>
+            <ExportButton
+              filename="warehouses.csv"
+              rows={[
+                ['Code', 'Warehouse', 'Location', 'Status'],
+                ...(warehouses.data?.content ?? []).map((warehouse) => [
+                  warehouse.code,
+                  warehouse.name,
+                  warehouse.address ?? '',
+                  warehouse.active ? 'ACTIVE' : 'INACTIVE',
+                ]),
+              ]}
+            />
+            {canWrite ? <Button onClick={openCreate}>+ Create</Button> : null}
+          </>
+        }
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {warehouses.data?.totalElements ?? 0} warehouses · admin manages · inventory manager operates
+          </span>
+        }
       />
 
       {warehouses.isLoading ? <LoadingState /> : null}
@@ -96,12 +119,19 @@ export function WarehousesPage() {
               {canWrite ? <Th className="text-right">Actions</Th> : null}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {warehouses.data.content.map((warehouse) => (
               <tr key={warehouse.id}>
                 <Td className="font-mono text-xs">{warehouse.code}</Td>
-                <Td className="font-medium text-slate-800">{warehouse.name}</Td>
-                <Td className="max-w-md whitespace-normal text-slate-600">{warehouse.address ?? '—'}</Td>
+                <Td>
+                  <Link
+                    to={`/warehouses/${warehouse.id}`}
+                    className="font-medium text-ink-800 hover:text-brand-700"
+                  >
+                    {warehouse.name}
+                  </Link>
+                </Td>
+                <Td className="max-w-md whitespace-normal text-ink-600">{warehouse.address ?? '—'}</Td>
                 <Td>
                   <Badge tone={warehouse.active ? 'green' : 'slate'}>
                     {warehouse.active ? 'Active' : 'Inactive'}
@@ -147,8 +177,8 @@ export function WarehousesPage() {
           <Field label="Address">
             <Textarea {...register('address')} />
           </Field>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" {...register('active')} className="h-4 w-4 rounded border-slate-300" />
+          <label className="flex items-center gap-2 text-sm text-ink-700">
+            <input type="checkbox" {...register('active')} className="h-4 w-4 rounded border-ink-300" />
             Active
           </label>
         </form>

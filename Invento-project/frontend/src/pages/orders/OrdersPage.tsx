@@ -6,6 +6,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  ExportButton,
   Input,
   LoadingState,
   PageHeader,
@@ -16,7 +17,7 @@ import {
   Th,
 } from '../../components/ui'
 import { describeError } from '../../lib/api'
-import { formatCurrency, formatDateTime, humanise } from '../../lib/format'
+import { formatCurrency, formatDay, humanise, shortId } from '../../lib/format'
 import { useOrders } from '../../lib/hooks'
 import type { OrderStatus } from '../../types'
 
@@ -53,11 +54,35 @@ export function OrdersPage() {
         title="Orders"
         description="Every order is confirmed only after its stock reservation succeeds."
         actions={
-          hasRole('ADMIN', 'ORDER_MANAGER') ? (
-            <Link to="/orders/new">
-              <Button>Create order</Button>
+          <>
+            <ExportButton
+              filename="orders.csv"
+              rows={[
+                ['Order', 'Created by', 'Created', 'Items', 'Total', 'Status'],
+                ...(orders.data?.content ?? []).map((order) => [
+                  order.orderNumber,
+                  order.createdByName ?? order.createdBy,
+                  order.createdAt,
+                  order.items.length,
+                  order.totalAmount,
+                  order.status,
+                ]),
+              ]}
+            />
+            <Link to="/orders/history">
+              <Button variant="secondary">Order history</Button>
             </Link>
-          ) : undefined
+            {hasRole('ADMIN', 'ORDER_MANAGER') ? (
+              <Link to="/orders/new">
+                <Button>+ Create</Button>
+              </Link>
+            ) : null}
+          </>
+        }
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {orders.data?.totalElements ?? 0} orders · admin and order manager write · viewer reads
+          </span>
         }
       />
 
@@ -119,14 +144,14 @@ export function OrdersPage() {
               <Th>Created</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {orders.data.content.map((order) => (
-              <tr key={order.orderId} className="hover:bg-slate-50/60">
+              <tr key={order.orderId} className="hover:bg-ink-50/60">
                 <Td>
-                  <Link to={`/orders/${order.orderId}`} className="font-medium text-slate-800 hover:text-brand-600">
+                  <Link to={`/orders/${order.orderId}`} className="font-mono text-[12px] font-medium text-ink-900 hover:text-brand-700">
                     {order.orderNumber}
                   </Link>
-                  <p className="text-xs text-slate-500">{order.items.length} line(s)</p>
+                  <p className="text-xs text-ink-500">{order.items.length} line(s)</p>
                 </Td>
                 <Td>
                   <Badge tone={tones[order.status] ?? 'slate'}>{humanise(order.status)}</Badge>
@@ -134,8 +159,10 @@ export function OrdersPage() {
                 <Td className="text-right">{order.items.reduce((total, item) => total + item.quantity, 0)}</Td>
                 <Td>{order.createdByName ?? order.createdBy}</Td>
                 <Td className="text-right">{formatCurrency(order.totalAmount, order.currency)}</Td>
-                <Td className="font-mono text-xs">{order.reservationId ?? '—'}</Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(order.createdAt)}</Td>
+                <Td className="font-mono text-[11px] text-ink-500">
+                  {order.reservationId ? shortId(order.reservationId) : '—'}
+                </Td>
+                <Td className="text-[12px] text-ink-500">{formatDay(order.createdAt)}</Td>
               </tr>
             ))}
           </tbody>

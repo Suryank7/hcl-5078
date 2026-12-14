@@ -49,14 +49,14 @@ export function LowStockPage() {
               <Th>State</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {inventory.data.content.map((balance) => (
               <tr key={balance.id}>
                 <Td>
-                  <Link to={`/inventory/${balance.productId}`} className="font-medium text-slate-800 hover:text-brand-600">
+                  <Link to={`/inventory/${balance.productId}`} className="font-medium text-ink-800 hover:text-brand-600">
                     {balance.productName ?? balance.productId}
                   </Link>
-                  <p className="font-mono text-xs text-slate-500">{balance.sku}</p>
+                  <p className="font-mono text-xs text-ink-500">{balance.sku}</p>
                 </Td>
                 <Td>{balance.warehouseName}</Td>
                 <Td className="text-right font-medium text-amber-700">{balance.availableQty}</Td>

@@ -76,7 +76,7 @@ export function InventoryPage() {
             </option>
           ))}
         </Select>
-        <label className="flex items-center gap-2 text-sm text-slate-700">
+        <label className="flex items-center gap-2 text-sm text-ink-700">
           <input
             type="checkbox"
             checked={lowStock}
@@ -84,7 +84,7 @@ export function InventoryPage() {
               setLowStock(event.target.checked)
               setPage(0)
             }}
-            className="h-4 w-4 rounded border-slate-300"
+            className="h-4 w-4 rounded border-ink-300"
           />
           Low stock only
         </label>
@@ -116,18 +116,18 @@ export function InventoryPage() {
               <Th>Updated</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {content.map((balance) => (
-              <tr key={balance.id} className="hover:bg-slate-50/60">
+              <tr key={balance.id} className="hover:bg-ink-50/60">
                 <Td>
-                  <Link to={`/inventory/${balance.productId}`} className="font-medium text-slate-800 hover:text-brand-600">
+                  <Link to={`/inventory/${balance.productId}`} className="font-medium text-ink-800 hover:text-brand-600">
                     {balance.productName ?? balance.productId}
                   </Link>
-                  <p className="font-mono text-xs text-slate-500">{balance.sku}</p>
+                  <p className="font-mono text-xs text-ink-500">{balance.sku}</p>
                 </Td>
                 <Td>
                   {balance.warehouseCode ?? '—'}
-                  <p className="text-xs text-slate-500">{balance.warehouseName}</p>
+                  <p className="text-xs text-ink-500">{balance.warehouseName}</p>
                 </Td>
                 <Td className="text-right">{balance.onHandQty}</Td>
                 <Td className="text-right">{balance.reservedQty}</Td>
@@ -140,7 +140,7 @@ export function InventoryPage() {
                     {balance.lowStock ? 'Low' : 'Healthy'}
                   </Badge>
                 </Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(balance.updatedAt)}</Td>
+                <Td className="text-xs text-ink-500">{formatDateTime(balance.updatedAt)}</Td>
               </tr>
             ))}
           </tbody>

@@ -7,7 +7,9 @@ import { ProductsPage } from '../pages/catalog/ProductsPage'
 import { ProductDetailPage } from '../pages/catalog/ProductDetailPage'
 import { CategoriesPage } from '../pages/catalog/CategoriesPage'
 import { SuppliersPage } from '../pages/catalog/SuppliersPage'
+import { SupplierDetailPage } from '../pages/catalog/SupplierDetailPage'
 import { WarehousesPage } from '../pages/inventory/WarehousesPage'
+import { WarehouseDetailPage } from '../pages/inventory/WarehouseDetailPage'
 import { InventoryPage } from '../pages/inventory/InventoryPage'
 import { InventoryDetailPage } from '../pages/inventory/InventoryDetailPage'
 import { ReceiptsPage, AdjustmentsPage } from '../pages/inventory/StockOperationsPage'
@@ -17,8 +19,10 @@ import { ReservationsPage } from '../pages/inventory/ReservationsPage'
 import { OrdersPage } from '../pages/orders/OrdersPage'
 import { CreateOrderPage } from '../pages/orders/CreateOrderPage'
 import { OrderDetailPage } from '../pages/orders/OrderDetailPage'
+import { OrderHistoryPage } from '../pages/orders/OrderHistoryPage'
 import { NotificationsPage } from '../pages/NotificationsPage'
 import { UsersPage } from '../pages/admin/UsersPage'
+import { RolesPage } from '../pages/admin/RolesPage'
 import { ReportsPage } from '../pages/ReportsPage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { EmptyState } from '../components/ui'
@@ -39,7 +43,9 @@ export default function App() {
         <Route path="/products/:productId" element={<ProductDetailPage />} />
         <Route path="/categories" element={<CategoriesPage />} />
         <Route path="/suppliers" element={<SuppliersPage />} />
+        <Route path="/suppliers/:supplierId" element={<SupplierDetailPage />} />
         <Route path="/warehouses" element={<WarehousesPage />} />
+        <Route path="/warehouses/:warehouseId" element={<WarehouseDetailPage />} />
         <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/inventory/:productId" element={<InventoryDetailPage />} />
         <Route
@@ -62,6 +68,7 @@ export default function App() {
         <Route path="/inventory/low-stock" element={<LowStockPage />} />
         <Route path="/reservations" element={<ReservationsPage />} />
         <Route path="/orders" element={<OrdersPage />} />
+        <Route path="/orders/history" element={<OrderHistoryPage />} />
         <Route
           path="/orders/new"
           element={
@@ -77,6 +84,14 @@ export default function App() {
           element={
             <ProtectedRoute roles={['ADMIN']}>
               <UsersPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/roles"
+          element={
+            <ProtectedRoute roles={['ADMIN']}>
+              <RolesPage />
             </ProtectedRoute>
           }
         />

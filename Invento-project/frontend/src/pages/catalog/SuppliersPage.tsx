@@ -3,12 +3,14 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useToast } from '../../components/Toast'
 import {
   Badge,
   Button,
   EmptyState,
+  ExportButton,
   Field,
   Input,
   LoadingState,
@@ -82,7 +84,29 @@ export function SuppliersPage() {
       <PageHeader
         title="Suppliers"
         description="Contact records referenced by catalogue products."
-        actions={canWrite ? <Button onClick={openCreate}>New supplier</Button> : undefined}
+        actions={
+          <>
+            <ExportButton
+              filename="suppliers.csv"
+              rows={[
+                ['Code', 'Supplier', 'Email', 'Phone', 'Status'],
+                ...(suppliers.data?.content ?? []).map((supplier) => [
+                  supplier.supplierCode,
+                  supplier.name,
+                  supplier.email ?? '',
+                  supplier.phone ?? '',
+                  supplier.active ? 'ACTIVE' : 'INACTIVE',
+                ]),
+              ]}
+            />
+            {canWrite ? <Button onClick={openCreate}>+ Create</Button> : null}
+          </>
+        }
+        meta={
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-400">
+            {suppliers.data?.totalElements ?? 0} suppliers · admin manages · authorised users read
+          </span>
+        }
       />
 
       {suppliers.isLoading ? <LoadingState /> : null}
@@ -106,11 +130,18 @@ export function SuppliersPage() {
               {canWrite ? <Th className="text-right">Actions</Th> : null}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {suppliers.data.content.map((supplier) => (
               <tr key={supplier.id}>
                 <Td className="font-mono text-xs">{supplier.supplierCode}</Td>
-                <Td className="font-medium text-slate-800">{supplier.name}</Td>
+                <Td>
+                  <Link
+                    to={`/suppliers/${supplier.id}`}
+                    className="font-medium text-ink-800 hover:text-brand-700"
+                  >
+                    {supplier.name}
+                  </Link>
+                </Td>
                 <Td>{supplier.email ?? '—'}</Td>
                 <Td>{supplier.phone ?? '—'}</Td>
                 <Td>
@@ -164,8 +195,8 @@ export function SuppliersPage() {
           <Field label="Address">
             <Textarea {...register('address')} />
           </Field>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" {...register('active')} className="h-4 w-4 rounded border-slate-300" />
+          <label className="flex items-center gap-2 text-sm text-ink-700">
+            <input type="checkbox" {...register('active')} className="h-4 w-4 rounded border-ink-300" />
             Active
           </label>
         </form>

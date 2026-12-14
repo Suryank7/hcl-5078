@@ -1,7 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
-import { useInventory, useMovements, useOrderSummary, useOrders, useProducts, useReservations, useWarehouses } from '../lib/hooks'
+import {
+  useInventory,
+  useMovements,
+  useOrderSummary,
+  useOrders,
+  useProducts,
+  useWarehouses,
+} from '../lib/hooks'
 import { formatCurrency, formatDateTime, formatNumber, humanise } from '../lib/format'
 import {
   Badge,
@@ -13,10 +21,11 @@ import {
   TableShell,
   Td,
   Th,
+  type Tone,
 } from '../components/ui'
-import type { OrderStatus } from '../types'
+import { TrendBars } from '../components/visuals'
 
-const statusTone: Record<string, 'green' | 'amber' | 'red' | 'blue' | 'indigo' | 'slate'> = {
+const statusTone: Record<string, Tone> = {
   PENDING_STOCK: 'amber',
   CONFIRMED: 'green',
   PROCESSING: 'indigo',
@@ -26,34 +35,39 @@ const statusTone: Record<string, 'green' | 'amber' | 'red' | 'blue' | 'indigo' |
   REJECTED: 'red',
 }
 
-const statusOrder: OrderStatus[] = [
-  'PENDING_STOCK',
-  'CONFIRMED',
-  'PROCESSING',
-  'SHIPPED',
-  'DELIVERED',
-  'CANCELLED',
-  'REJECTED',
-]
+function lastDays(count: number) {
+  const days: { key: string; label: string }[] = []
+  for (let offset = count - 1; offset >= 0; offset -= 1) {
+    const date = new Date()
+    date.setDate(date.getDate() - offset)
+    days.push({
+      key: date.toISOString().slice(0, 10),
+      label: new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' }).format(date),
+    })
+  }
+  return days
+}
 
 export function DashboardPage() {
   const products = useProducts({ size: 1 })
   const warehouses = useWarehouses()
   const inventory = useInventory({ size: 100 })
   const lowStock = useInventory({ lowStock: true, size: 5 })
-  const reservations = useReservations({ status: 'ACTIVE', size: 5 })
-  const movements = useMovements({ size: 6 })
+  const movements = useMovements({ size: 100 })
   const recentOrders = useOrders({ size: 5 })
   const summary = useOrderSummary()
   const alerts = useQuery({
     queryKey: ['notifications', 'dashboard'],
-    queryFn: () => api.get<{ content: { id: string; subject: string; message: string; createdAt: string }[] }>(
-      '/api/v1/notifications?status=UNREAD&size=4',
-    ),
+    queryFn: () =>
+      api.get<{
+        content: { id: string; subject: string; createdAt: string }[]
+        totalElements: number
+      }>('/api/v1/notifications?status=UNREAD&size=4'),
+    retry: 0,
   })
 
-  const isLoading =
-    products.isLoading || warehouses.isLoading || inventory.isLoading || summary.isLoading
+  const isLoading = products.isLoading || inventory.isLoading || summary.isLoading
+  const failed = products.isError || inventory.isError || summary.isError
 
   const balances = inventory.data?.content ?? []
   const onHand = balances.reduce((total, balance) => total + balance.onHandQty, 0)
@@ -63,213 +77,168 @@ export function DashboardPage() {
     0,
   )
   const counts = summary.data ?? {}
-  const maxStatus = Math.max(1, ...statusOrder.map((status) => counts[status] ?? 0))
+  const activeOrders = (counts.CONFIRMED ?? 0) + (counts.PROCESSING ?? 0)
+  const warehouseNames = new Map((warehouses.data?.content ?? []).map((item) => [item.id, item]))
+
+  const trend = useMemo(() => {
+    const days = lastDays(14)
+    const buckets = new Map(days.map((day) => [day.key, 0]))
+    ;(movements.data?.content ?? []).forEach((movement) => {
+      const key = movement.createdAt.slice(0, 10)
+      if (buckets.has(key)) buckets.set(key, (buckets.get(key) ?? 0) + 1)
+    })
+    return days.map((day) => ({ label: day.label, value: buckets.get(day.key) ?? 0 }))
+  }, [movements.data])
 
   return (
     <div>
       <PageHeader
-        title="Operational dashboard"
-        description="Live figures from the product, inventory and order services."
+        title="Dashboard"
+        description="Live operational overview from the catalogue, inventory and order services."
+        status={
+          <span className="inline-flex items-center gap-1.5 rounded-[3px] border border-ink-200 bg-white px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Live data
+          </span>
+        }
       />
 
-      {isLoading ? <LoadingState label="Loading dashboard…" /> : null}
-      {products.isError ? <ErrorState message="Could not load dashboard data." /> : null}
+      {isLoading ? <LoadingState label="Loading metrics…" /> : null}
+      {failed && !isLoading ? (
+        <ErrorState
+          message="Some dashboard metrics could not be loaded. The counters below may be incomplete."
+          onRetry={() => {
+            products.refetch()
+            inventory.refetch()
+            summary.refetch()
+          }}
+        />
+      ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 lg:grid-cols-[1.15fr_repeat(3,1fr)]">
+        <Card className="px-4 py-3.5">
+          <p className="label-mono">Inventory value</p>
+          <p className="num mt-1.5 text-[32px] font-semibold leading-none tracking-tight text-ink-900">
+            {formatCurrency(value)}
+          </p>
+          <p className="mt-1 text-[11px] text-ink-400">
+            On-hand × catalogue price · updated just now
+          </p>
+          <div className="mt-3 flex gap-4 border-t border-ink-100 pt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-500">
+            <span className="num">Units {formatNumber(onHand)}</span>
+            <span className="num">Reserved {formatNumber(reserved)}</span>
+          </div>
+        </Card>
         <StatCard
-          label="Products"
+          label="Total products"
           value={formatNumber(products.data?.totalElements ?? 0)}
-          hint="Active and inactive catalogue records"
+          hint="Catalogue records"
           to="/products"
-        />
-        <StatCard
-          label="Warehouses"
-          value={formatNumber(warehouses.data?.totalElements ?? 0)}
-          hint="Stock locations"
-          to="/warehouses"
-          tone="blue"
-        />
-        <StatCard
-          label="On-hand units"
-          value={formatNumber(onHand)}
-          hint={`${formatNumber(reserved)} reserved for open orders`}
-          to="/inventory"
           tone="indigo"
         />
         <StatCard
-          label="Inventory value"
-          value={formatCurrency(value)}
-          hint="On-hand quantity × catalogue price"
-          to="/reports"
-          tone="green"
-        />
-      </div>
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Low-stock items"
+          label="Low stock"
           value={formatNumber(lowStock.data?.totalElements ?? 0)}
           hint="Available at or below reorder level"
           to="/inventory/low-stock"
           tone="amber"
         />
         <StatCard
-          label="Active reservations"
-          value={formatNumber(reservations.data?.totalElements ?? 0)}
-          hint="Stock held for confirmed orders"
-          to="/reservations"
-          tone="indigo"
-        />
-        <StatCard
-          label="Orders in progress"
-          value={formatNumber((counts.CONFIRMED ?? 0) + (counts.PROCESSING ?? 0))}
+          label="Active orders"
+          value={formatNumber(activeOrders)}
           hint="Confirmed or processing"
           to="/orders"
-          tone="blue"
-        />
-        <StatCard
-          label="Awaiting stock"
-          value={formatNumber(counts.PENDING_STOCK ?? 0)}
-          hint="Reservation not completed"
-          to="/orders"
-          tone="amber"
+          tone="green"
         />
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Orders by status</h2>
-            <Link to="/orders" className="text-xs font-medium text-brand-600 hover:underline">
-              View all orders
+      <div className="mt-3 grid gap-3 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <div className="flex items-center justify-between border-b border-ink-200 px-4 py-2.5">
+            <p className="label-mono">Operational trend · 14 days</p>
+            <Link to="/inventory/movements" className="font-mono text-[10px] uppercase tracking-[0.1em] text-brand-700 hover:underline">
+              Movement ledger
             </Link>
           </div>
-          <div className="mt-4 space-y-3">
-            {statusOrder.map((status) => {
-              const count = counts[status] ?? 0
-              return (
-                <div key={status} className="flex items-center gap-3">
-                  <span className="w-32 shrink-0 text-xs text-slate-600">{humanise(status)}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-brand-500"
-                      style={{ width: `${Math.round((count / maxStatus) * 100)}%` }}
-                    />
-                  </div>
-                  <span className="w-8 text-right text-xs font-medium text-slate-700">{count}</span>
-                </div>
-              )
-            })}
+          <div className="px-4 py-4">
+            {movements.isLoading ? (
+              <div className="flex h-24 items-center justify-center">
+                <span className="label-mono">Loading series…</span>
+              </div>
+            ) : (
+              <TrendBars data={trend} />
+            )}
+            <p className="mt-3 text-[11px] text-ink-400">
+              Stock movements recorded per day. Bars use the ledger counts returned by the
+              inventory service.
+            </p>
           </div>
-          <p className="mt-4 text-xs text-slate-500">
-            {formatNumber(counts.TOTAL ?? 0)} orders in total. Counts are read from the Order Service.
-          </p>
         </Card>
 
-        <Card className="p-5">
-          <h2 className="text-sm font-semibold text-slate-900">Unread notifications</h2>
-          {alerts.isLoading ? <p className="mt-3 text-sm text-slate-500">Loading…</p> : null}
-          {alerts.data && alerts.data.content.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">Nothing needs your attention.</p>
-          ) : null}
-          <ul className="mt-3 space-y-3">
-            {(alerts.data?.content ?? []).map((alert) => (
-              <li key={alert.id} className="rounded-lg border border-slate-200 px-3 py-2">
-                <p className="text-sm font-medium text-slate-800">{alert.subject}</p>
-                <p className="mt-0.5 text-xs text-slate-600">{alert.message}</p>
-                <p className="mt-1 text-[11px] text-slate-400">{formatDateTime(alert.createdAt)}</p>
-              </li>
-            ))}
+        <Card>
+          <div className="border-b border-ink-200 px-4 py-2.5">
+            <p className="label-mono">Priority alerts</p>
+          </div>
+          <ul className="divide-y divide-ink-100">
+            <li className="flex items-start justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-400">
+                  Low stock
+                </p>
+                <p className="mt-0.5 text-[13px] text-ink-700">SKUs at or below threshold</p>
+              </div>
+              <Link
+                to="/inventory/low-stock"
+                className="num font-mono text-[15px] font-semibold text-ink-900 hover:text-brand-700"
+              >
+                {formatNumber(lowStock.data?.totalElements ?? 0)}
+              </Link>
+            </li>
+            <li className="flex items-start justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-400">
+                  Order risk
+                </p>
+                <p className="mt-0.5 text-[13px] text-ink-700">Rejected or awaiting stock</p>
+              </div>
+              <Link
+                to="/orders"
+                className="num font-mono text-[15px] font-semibold text-ink-900 hover:text-brand-700"
+              >
+                {formatNumber((counts.REJECTED ?? 0) + (counts.PENDING_STOCK ?? 0))}
+              </Link>
+            </li>
+            <li className="flex items-start justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-400">
+                  Notifications
+                </p>
+                <p className="mt-0.5 text-[13px] text-ink-700">Unread in-app events</p>
+              </div>
+              <Link
+                to="/notifications"
+                className="num font-mono text-[15px] font-semibold text-ink-900 hover:text-brand-700"
+              >
+                {formatNumber(alerts.data?.totalElements ?? alerts.data?.content.length ?? 0)}
+              </Link>
+            </li>
+            <li className="flex items-start justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-400">
+                  System
+                </p>
+                <p className="mt-0.5 text-[13px] text-ink-700">Core services reachable</p>
+              </div>
+              <Badge tone={failed ? 'red' : 'green'}>{failed ? 'Degraded' : 'Healthy'}</Badge>
+            </li>
           </ul>
-          <Link to="/notifications" className="mt-4 inline-block text-xs font-medium text-brand-600 hover:underline">
-            Open notifications
-          </Link>
         </Card>
       </div>
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Low stock</h2>
-            <Link to="/inventory/low-stock" className="text-xs font-medium text-brand-600 hover:underline">
-              All low stock
-            </Link>
-          </div>
-          <TableShell>
-            <thead>
-              <tr>
-                <Th>Product</Th>
-                <Th>Warehouse</Th>
-                <Th className="text-right">Available</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(lowStock.data?.content ?? []).map((balance) => (
-                <tr key={balance.id}>
-                  <Td>
-                    <Link to={`/inventory/${balance.productId}`} className="font-medium text-slate-800 hover:text-brand-600">
-                      {balance.productName ?? balance.productId}
-                    </Link>
-                    <p className="text-xs text-slate-500">{balance.sku}</p>
-                  </Td>
-                  <Td>{balance.warehouseName}</Td>
-                  <Td className="text-right">
-                    <Badge tone="amber">{balance.availableQty} / {balance.reorderLevel}</Badge>
-                  </Td>
-                </tr>
-              ))}
-              {!lowStock.isLoading && (lowStock.data?.content.length ?? 0) === 0 ? (
-                <tr>
-                  <Td className="py-6 text-center text-slate-500">No low-stock items.</Td>
-                </tr>
-              ) : null}
-            </tbody>
-          </TableShell>
-        </div>
-
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Recent stock movements</h2>
-            <Link to="/inventory/movements" className="text-xs font-medium text-brand-600 hover:underline">
-              Full ledger
-            </Link>
-          </div>
-          <TableShell>
-            <thead>
-              <tr>
-                <Th>Type</Th>
-                <Th>Product</Th>
-                <Th className="text-right">Qty</Th>
-                <Th>When</Th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(movements.data?.content ?? []).map((movement) => (
-                <tr key={movement.id}>
-                  <Td>
-                    <Badge tone={movement.movementType === 'ISSUE' ? 'blue' : movement.movementType === 'ADJUSTMENT' ? 'amber' : 'green'}>
-                      {movement.movementType}
-                    </Badge>
-                  </Td>
-                  <Td>{movement.productName ?? movement.productId}</Td>
-                  <Td className="text-right">{movement.quantity}</Td>
-                  <Td className="text-xs text-slate-500">{formatDateTime(movement.createdAt)}</Td>
-                </tr>
-              ))}
-              {!movements.isLoading && (movements.data?.content.length ?? 0) === 0 ? (
-                <tr>
-                  <Td className="py-6 text-center text-slate-500">No movements recorded yet.</Td>
-                </tr>
-              ) : null}
-            </tbody>
-          </TableShell>
-        </div>
-      </div>
-
-      <div className="mt-6">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-900">Recent orders</h2>
-          <Link to="/orders" className="text-xs font-medium text-brand-600 hover:underline">
+      <div className="mt-3">
+        <div className="mb-2 flex items-end justify-between">
+          <p className="label-mono">Recent orders</p>
+          <Link to="/orders" className="font-mono text-[10px] uppercase tracking-[0.1em] text-brand-700 hover:underline">
             All orders
           </Link>
         </div>
@@ -277,31 +246,44 @@ export function DashboardPage() {
           <thead>
             <tr>
               <Th>Order</Th>
-              <Th>Status</Th>
               <Th>Created by</Th>
+              <Th>Warehouse</Th>
               <Th className="text-right">Total</Th>
-              <Th>Created</Th>
+              <Th>Status</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
-            {(recentOrders.data?.content ?? []).map((order) => (
-              <tr key={order.orderId}>
-                <Td>
-                  <Link to={`/orders/${order.orderId}`} className="font-medium text-slate-800 hover:text-brand-600">
-                    {order.orderNumber}
-                  </Link>
-                </Td>
-                <Td>
-                  <Badge tone={statusTone[order.status]}>{humanise(order.status)}</Badge>
-                </Td>
-                <Td>{order.createdByName ?? order.createdBy}</Td>
-                <Td className="text-right">{formatCurrency(order.totalAmount, order.currency)}</Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(order.createdAt)}</Td>
-              </tr>
-            ))}
+          <tbody className="divide-y divide-ink-100">
+            {(recentOrders.data?.content ?? []).map((order) => {
+              const warehouse = warehouseNames.get(order.warehouseId)
+              return (
+                <tr key={order.orderId} className="hover:bg-ink-50/70">
+                  <Td>
+                    <Link
+                      to={`/orders/${order.orderId}`}
+                      className="font-mono text-[12px] font-medium text-ink-900 hover:text-brand-700"
+                    >
+                      {order.orderNumber}
+                    </Link>
+                    <p className="text-[11px] text-ink-400">{formatDateTime(order.createdAt)}</p>
+                  </Td>
+                  <Td>{order.createdByName ?? order.createdBy}</Td>
+                  <Td className="font-mono text-[11px] text-ink-500">
+                    {warehouse?.code ?? '—'}
+                  </Td>
+                  <Td className="num text-right font-medium">
+                    {formatCurrency(order.totalAmount, order.currency)}
+                  </Td>
+                  <Td>
+                    <Badge tone={statusTone[order.status] ?? 'slate'}>{humanise(order.status)}</Badge>
+                  </Td>
+                </tr>
+              )
+            })}
             {!recentOrders.isLoading && (recentOrders.data?.content.length ?? 0) === 0 ? (
               <tr>
-                <Td className="py-6 text-center text-slate-500">No orders yet.</Td>
+                <Td colSpan={5} className="py-8 text-center text-ink-400">
+                  No orders yet. Create an order to reserve stock and start the workflow.
+                </Td>
               </tr>
             ) : null}
           </tbody>

@@ -3,6 +3,7 @@ import {
   Badge,
   EmptyState,
   ErrorState,
+  ExportButton,
   LoadingState,
   PageHeader,
   Pagination,
@@ -32,8 +33,25 @@ export function MovementsPage() {
   return (
     <div>
       <PageHeader
-        title="Stock movement history"
-        description="Append-only ledger of every physical stock change with actor, reference and reason."
+        title="Stock movements"
+        description="Append-only physical stock movement ledger."
+        actions={
+          <ExportButton
+            filename="stock-movements.csv"
+            rows={[
+              ['Date', 'Type', 'SKU', 'Product', 'Quantity', 'Reference', 'Actor'],
+              ...(movements.data?.content ?? []).map((movement) => [
+                movement.createdAt,
+                movement.movementType,
+                movement.sku ?? '',
+                movement.productName ?? movement.productId,
+                movement.quantity,
+                movement.referenceId ?? movement.reason ?? '',
+                movement.performedByName ?? movement.performedBy,
+              ]),
+            ]}
+          />
+        }
       />
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
@@ -75,7 +93,7 @@ export function MovementsPage() {
               <Th>When</Th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-ink-100">
             {movements.data.content.map((movement) => (
               <tr key={movement.id}>
                 <Td>
@@ -83,13 +101,13 @@ export function MovementsPage() {
                 </Td>
                 <Td>
                   {movement.productName ?? movement.productId}
-                  <p className="font-mono text-xs text-slate-500">{movement.sku}</p>
+                  <p className="font-mono text-xs text-ink-500">{movement.sku}</p>
                 </Td>
                 <Td className="text-right">{movement.quantity}</Td>
-                <Td className="text-xs text-slate-600">{movement.referenceId ?? movement.referenceType ?? '—'}</Td>
-                <Td className="max-w-xs whitespace-normal text-xs text-slate-600">{movement.reason ?? '—'}</Td>
+                <Td className="text-xs text-ink-600">{movement.referenceId ?? movement.referenceType ?? '—'}</Td>
+                <Td className="max-w-xs whitespace-normal text-xs text-ink-600">{movement.reason ?? '—'}</Td>
                 <Td className="text-xs">{movement.performedByName ?? movement.performedBy}</Td>
-                <Td className="text-xs text-slate-500">{formatDateTime(movement.createdAt)}</Td>
+                <Td className="text-xs text-ink-500">{formatDateTime(movement.createdAt)}</Td>
               </tr>
             ))}
           </tbody>

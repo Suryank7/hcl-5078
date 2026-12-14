@@ -102,6 +102,62 @@ available 1, on-hand unchanged at 5, and only one ACTIVE reservation existed.
 5. Warehouse allocation strategy (deterministic, explainable) before forecasting.
 6. Demand forecasting as a separate service with a held-out evaluation report.
 
+## Verification run — 14 December 2026 (no Docker)
+
+Run locally on Windows against MySQL 8 on `localhost:3306` and the prebuilt jars. Docker was
+not used (no daemon, and the disk has very little free space). The frontend design
+specification (`Enterprise_Inventory_Frontend_Design_Specification.pdf`) was the source for
+the console redesign.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Frontend typecheck | `npx tsc --noEmit` | pass |
+| Frontend production build | `npm run build` | pass (433 kB JS, 30 kB CSS) |
+| Order flow, 409 conflict, idempotency, release | `node postman/order-flow-check.mjs` | 19/19 checks pass |
+
+Observed in the flow run (services started from the existing jars on alternate ports,
+Kafka disabled, Eureka on 18761):
+
+- Receipt of 10 units left `onHand=20, reserved=0, available=20` (two runs on the same
+  fixture).
+- Create order for 4 units returned HTTP 201 with `CONFIRMED` and a reservation id; the
+  reservation raised `reserved` to 4 and left `onHand` unchanged.
+- History contained `PENDING_STOCK → CONFIRMED`.
+- An order for 9999 units returned HTTP 409 `INSUFFICIENT_STOCK` with per-product details
+  (`requested 9999, available 16`), the stock balance did not change, and a `REJECTED`
+  order was recorded.
+- Replaying the same `Idempotency-Key` returned the original order 200, with no second
+  reservation.
+- Cancel moved the order to `CANCELLED`, decreased reserved by 4 and left on-hand
+  unchanged. A repeated cancel is an idempotent no-op (200), consistent with the
+  specification's rule that release is idempotent.
+
+Notes found while running:
+
+- A reservation stores the business **order number** as its `orderId` reference, so the
+  reservations register filters on the order number, not the order UUID. The console shows
+  the order number for this reason.
+- The Kafka event path, Docker Compose stack, MySQL-specific Flyway run and gateway/Eureka
+  routing under Docker remain unverified as described above. In this session the services
+  were reached through the API gateway on port 18080 and Eureka on 18761.
+
+## Frontend redesign — design specification compliance
+
+The console was rebuilt against the frontend design specification: the Nexus Inventory OS
+frame (ink sidebar, mono micro-labels, register canvas), the navigation groups Overview,
+Catalog, Operations, Orders, Engagement and Admin, register headers with record counts,
+stat strips, `DETAILS / RELATED RECORDS` tabs, priority alerts, an operational trend chart
+built from ledger counts, and CSV export on the registers.
+
+Screens added in this pass: supplier detail, warehouse detail, roles & permissions, and the
+order history register. Order detail now shows the state-machine trail and an operation
+details panel with the business rule for the next permitted transition. Every value shown
+comes from an API; no mock series are drawn.
+
+The redesigned console was built and typechecked, but it was not opened in a browser with
+the full service set running in this session (the host ran out of memory before all seven
+services were up). Visual review of the new layout is still open.
+
 ## How to verify the delivered system
 
 ```bash
@@ -110,6 +166,15 @@ cd frontend && npm run typecheck && npm run build
 cp .env.example .env                      # fill placeholders
 docker compose up --build
 ```
+
+Without Docker, start the jars against a local MySQL and run the flow check:
+
+```bash
+node postman/order-flow-check.mjs         # 19 checks, needs the four services below
+```
+
+The script reads `http://127.0.0.1:18081` (auth), `18082` (catalog), `18083` (inventory) and
+`18084` (orders). Change the four constants at the top to match your ports.
 
 Then sign in at http://localhost:5173 as `admin / Admin@12345`, create a warehouse and a
 product, receive stock, and create an order for more than the available quantity to see

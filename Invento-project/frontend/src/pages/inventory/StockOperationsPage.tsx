@@ -43,7 +43,7 @@ function ResultCard({ availability }: { availability: Availability | null }) {
   if (!availability) return null
   return (
     <Card className="mt-6 p-5">
-      <h2 className="text-sm font-semibold text-slate-900">Updated availability</h2>
+      <h2 className="text-sm font-semibold text-ink-900">Updated availability</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-4">
         {[
           ['On hand', availability.onHandQty],
@@ -51,12 +51,12 @@ function ResultCard({ availability }: { availability: Availability | null }) {
           ['Available', availability.availableQty],
         ].map(([label, value]) => (
           <div key={String(label)}>
-            <p className="text-xs uppercase tracking-wide text-slate-500">{label}</p>
-            <p className="mt-1 text-xl font-semibold text-slate-900">{value}</p>
+            <p className="text-xs uppercase tracking-wide text-ink-500">{label}</p>
+            <p className="mt-1 text-xl font-semibold text-ink-900">{value}</p>
           </div>
         ))}
         <div>
-          <p className="text-xs uppercase tracking-wide text-slate-500">State</p>
+          <p className="text-xs uppercase tracking-wide text-ink-500">State</p>
           <p className="mt-2">
             <Badge tone={availability.lowStock ? 'amber' : 'green'}>
               {availability.lowStock ? 'Low stock' : 'Healthy'}
