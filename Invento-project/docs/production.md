@@ -1,8 +1,8 @@
 # Production checklist
 
-This file lists what to do on the target host. The configuration in the repository covers
-TLS, secrets, backups and accounts, but no real host has run it yet. Treat this file as
-instructions, not as proof.
+This file lists what to do on the target host. The production overlay, TLS and the full
+flow were verified locally with Docker Compose on 15 December 2026. It has not yet run on
+a real public host, so treat this file as instructions, not as proof for your host.
 
 ## 1. Prepare the host
 

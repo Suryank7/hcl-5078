@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in · Login Flow Demo</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body class="auth-page">
+    <main class="auth-shell">
+        <section class="auth-intro">
+            <a class="brand" th:href="@{/login}">
+                <span class="brand-mark">L</span>
+                <span>Login Flow <span class="brand-muted">Demo</span></span>
+            </a>
+
+            <div class="intro-copy">
+                <span class="eyebrow">SPRING SECURITY PLAYGROUND</span>
+                <h1>One secure sign-in.<br><span>One clear flow.</span></h1>
+                <p>Explore how a browser form travels through Spring Security, gets authenticated, and opens a protected page.</p>
+            </div>
+
+            <div class="intro-foot">
+                <span class="status-dot"></span>
+                Spring Boot · Spring MVC · Spring Security
+            </div>
+        </section>
+
+        <section class="auth-panel">
+            <div class="panel-heading">
+                <span class="eyebrow">WELCOME BACK</span>
+                <h2>Sign in to your account</h2>
+                <p>Use the demo credentials to open the dashboard.</p>
+            </div>
+
+            <div th:if="${param.error}" class="alert alert-error" role="alert">
+                Incorrect username or password. Please try again.
+            </div>
+            <div th:if="${param.logout}" class="alert alert-success" role="status">
+                You have been signed out successfully.
+            </div>
+
+            <form class="login-form" th:action="@{/login}" method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+
+                <label for="username">Username</label>
+                <div class="input-wrap">
+                    <span class="input-icon" aria-hidden="true">◎</span>
+                    <input id="username" name="username" type="text"
+                           placeholder="Enter your username"
+                           autocomplete="username" required autofocus>
+                </div>
+
+                <div class="label-row">
+                    <label for="password">Password</label>
+                    <span class="field-hint">Demo account</span>
+                </div>
+                <div class="input-wrap">
+                    <span class="input-icon" aria-hidden="true">⌑</span>
+                    <input id="password" name="password" type="password"
+                           placeholder="Enter your password"
+                           autocomplete="current-password" required>
+                    <button class="password-toggle" type="button"
+                            id="togglePassword" aria-label="Show password">Show</button>
+                </div>
+
+                <button class="primary-button" type="submit">
+                    Sign in <span aria-hidden="true">→</span>
+                </button>
+            </form>
+
+            <div class="demo-credentials">
+                <div class="demo-label"><span class="demo-icon">i</span> DEMO CREDENTIALS</div>
+                <div class="credential-row"><span>Username</span><code>demo</code></div>
+                <div class="credential-row"><span>Password</span><code>Password@123</code></div>
+            </div>
+
+            <p class="panel-foot">Learning project only · Do not reuse demo credentials in production.</p>
+        </section>
+    </main>
+    <script>
+        const toggle = document.getElementById('togglePassword');
+        const password = document.getElementById('password');
+        toggle.addEventListener('click', () => {
+            const showing = password.type === 'text';
+            password.type = showing ? 'password' : 'text';
+            toggle.textContent = showing ? 'Show' : 'Hide';
+            toggle.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+        });
+    </script>
+</body>
+</html>

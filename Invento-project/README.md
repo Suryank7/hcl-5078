@@ -63,9 +63,9 @@ so the JRE layers are stored once. Run the `mvn` and `docker build -f Dockerfile
 again after a code change. For the frontend, run `(cd frontend && npm ci && npm run build)` first:
 its image only copies `dist` into nginx.
 
-> Status: the Compose stack is written and reviewed, but it was **not started** while
-> this repository was built (no Docker daemon was running). Treat the first
-> `docker compose up` as an unverified step and follow the log as it starts.
+> Status: the Compose stack was started and verified on 15 December 2026 with the
+> production overlay (`docker-compose.prod.yml`). All 10 containers reported healthy, and
+> login, order lifecycle and the Kafka notification flow worked over HTTPS.
 
 ## Run locally without Docker
 
@@ -171,6 +171,6 @@ idempotent through the `Idempotency-Key` header and a database unique constraint
 ## Known gaps
 
 The intelligent extensions (demand forecasting, warehouse allocation, anomaly detection)
-are **not implemented**. Reservation expiry is implemented. Kafka event consumption is
-implemented but was not run against a live broker here. Details and the honest status of
+are **not implemented**. Reservation expiry is implemented. Kafka event consumption was
+verified end-to-end with the Docker Compose stack. Details and the honest status of
 every item are in `docs/final-report.md`.

@@ -261,6 +261,29 @@ Text problems found and fixed: the order detail strip printed `1 lines`, the ord
 printed `1 line(s)`, and the register and inventory count lines printed plural nouns for one
 record.
 
+## Docker stack verification — 15 December 2026
+
+The Compose stack ran with the production overlay (`docker-compose.yml` +
+`docker-compose.prod.yml`) and only ports 80 and 443 published. The TLS certificate was a
+self-signed local certificate and `DEMO_USERS_ENABLED=true` was set for the test.
+
+- All 10 containers reported healthy: mysql, kafka, eureka-server, auth, catalog,
+  inventory, order, notification, api-gateway and frontend. The Kafka health check was
+  changed to `kafka-broker-api-versions.sh` with a 20s timeout and a 30s start period,
+  because the old `kafka-topics.sh --list` check timed out under memory pressure.
+- Login through `https://localhost/api/v1/auth/login` returned 200 with an ADMIN JWT.
+- Order flow: created category, product, warehouse and received 20 units. Created an order
+  for 3 units (total 37.50 INR), status CONFIRMED with a reservation. Moved it through
+  PROCESSING, SHIPPED and DELIVERED. Stock went from on hand 20 to 17, reserved 0.
+- Notifications from Kafka: 4 unread items (StockReceived, OrderConfirmed, OrderFulfilled,
+  OrderDelivered) for the authenticated admin.
+- The stack was then stopped with `docker compose down` (volumes kept).
+
+This closes the earlier gaps for the Docker stack, MySQL path, gateway routing, Eureka
+registration and Kafka event delivery. Still open for a public launch: the items under
+"Not implemented" and "Still open before a public launch" in `docs/production.md`
+(refresh tokens, transactional outbox, reconciliation, edge rate limiting, monitoring).
+
 ## How to verify the delivered system
 
 ```bash
