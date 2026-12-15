@@ -17,3 +17,12 @@ function hello(name: string, age: number): void {
 
 hello("Suryank", 22); 
 
+// string number, boolean, bitint, synbol, null, undefined(basic types)
+//     object, union, generic, any, unknown, conditional types
+
+let uname: string | null = "Rajiv";
+uname = null;
+
+const user: string | undefined = users.find((name) => name === "C");
+console.log(user);
+

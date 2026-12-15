@@ -213,6 +213,73 @@ class OrderServiceTest {
     }
 
     @Test
+    void releasesReservationWhenOrderWriteFailsAfterReservation() {
+        when(inventoryClient.reserve(anyString(), anyString(), anyString(), any()))
+                .thenReturn(new InventoryClient.ReservationView("res-1", "ORD-1", "ACTIVE", "wh-1",
+                        Instant.now(), Instant.now().plusSeconds(3600), null, null, List.of()));
+        when(inventoryClient.release("res-1")).thenReturn(new InventoryClient.ReservationView(
+                "res-1", "ORD-1", "RELEASED", "wh-1", Instant.now(), null, Instant.now(), null, List.of()));
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        when(orderRepository.saveAndFlush(any(SalesOrder.class))).thenAnswer(invocation -> {
+            if (calls.incrementAndGet() == 2) {
+                throw new RuntimeException("order write failed");
+            }
+            return invocation.getArgument(0);
+        });
+
+        assertThatThrownBy(() -> orderService.create("key-6", request(), actor))
+                .isInstanceOf(RuntimeException.class);
+
+        verify(inventoryClient).release("res-1");
+        verify(events, never()).publishEvent(any(com.example.inventory.order.event.OrderEvent.class));
+    }
+
+    @Test
+    void releasesReservationWhenIdempotencyWriteFailsAfterReservation() {
+        when(inventoryClient.reserve(anyString(), anyString(), anyString(), any()))
+                .thenReturn(new InventoryClient.ReservationView("res-9", "ORD-1", "ACTIVE", "wh-1",
+                        Instant.now(), Instant.now().plusSeconds(3600), null, null, List.of()));
+        when(inventoryClient.release("res-9")).thenReturn(new InventoryClient.ReservationView(
+                "res-9", "ORD-1", "RELEASED", "wh-1", Instant.now(), null, Instant.now(), null, List.of()));
+        when(idempotencyRepository.saveAndFlush(any(IdempotencyRecord.class)))
+                .thenThrow(new RuntimeException("duplicate key"));
+
+        assertThatThrownBy(() -> orderService.create("key-7", request(), actor))
+                .isInstanceOf(RuntimeException.class);
+
+        verify(inventoryClient).release("res-9");
+    }
+
+    @Test
+    void autoCancelsOrderWhenReservationExpires() {
+        SalesOrder order = new SalesOrder();
+        order.setId("order-6");
+        order.setOrderNumber("ORD-2026-DDDD");
+        order.setStatus(OrderStatus.CONFIRMED);
+        order.setReservationId("res-6");
+        when(orderRepository.findByOrderNumber("ORD-2026-DDDD")).thenReturn(Optional.of(order));
+
+        assertThat(orderService.cancelForExpiredReservation("ORD-2026-DDDD", "res-6")).isTrue();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        verify(events).publishEvent(any(com.example.inventory.order.event.OrderEvent.class));
+        assertThat(orderService.cancelForExpiredReservation("ORD-2026-DDDD", "res-6")).isFalse();
+    }
+
+    @Test
+    void rejectsStuckPendingOrderWithoutReservation() {
+        SalesOrder order = new SalesOrder();
+        order.setId("order-7");
+        order.setOrderNumber("ORD-2026-EEEE");
+        order.setStatus(OrderStatus.PENDING_STOCK);
+        order.setUpdatedAt(Instant.now().minusSeconds(600));
+        when(orderRepository.findById("order-7")).thenReturn(Optional.of(order));
+
+        assertThat(orderService.rejectStuckPending("order-7", Instant.now().minusSeconds(120))).isTrue();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.REJECTED);
+        assertThat(orderService.rejectStuckPending("order-7", Instant.now().minusSeconds(120))).isFalse();
+    }
+
+    @Test
     void rejectsInactiveProduct() {
         when(catalogClient.byIds(any())).thenReturn(List.of(new CatalogClient.CatalogProduct(
                 "product-1", "KB-1001", "Wireless Keyboard", new BigDecimal("1500.00"), 10, false)));

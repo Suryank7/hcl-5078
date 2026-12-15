@@ -14,29 +14,45 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Edge rate limiter: a per-client-IP token bucket in gateway memory. It rejects bursts
- * above the configured rate with HTTP 429 before a request reaches a service. For a
- * multi-instance deployment put the same limit at the edge proxy or in a shared store.
+ * above the configured rate with HTTP 429 before a request reaches a service.
+ *
+ * Memory stays bounded: buckets idle for longer than key-idle are removed when the map
+ * reaches max-keys, and new clients beyond max-keys share one overflow bucket instead
+ * of adding entries. For a multi-instance deployment put the same limit at the edge
+ * proxy or in a shared store.
  */
 @Component
 public class RateLimitFilter implements GlobalFilter, Ordered {
 
+    private static final String OVERFLOW_KEY = "__overflow__";
+
     private final boolean enabled;
     private final int capacity;
     private final double refillPerSecond;
+    private final int maxKeys;
+    private final long keyIdleNanos;
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final Bucket overflowBucket;
+    private volatile long lastCleanupNanos;
 
     public RateLimitFilter(@Value("${app.rate-limit.enabled:true}") boolean enabled,
                            @Value("${app.rate-limit.capacity:120}") int capacity,
-                           @Value("${app.rate-limit.refill-per-second:20}") double refillPerSecond) {
+                           @Value("${app.rate-limit.refill-per-second:20}") double refillPerSecond,
+                           @Value("${app.rate-limit.max-keys:10000}") int maxKeys,
+                           @Value("${app.rate-limit.key-idle:PT10M}") Duration keyIdle) {
         this.enabled = enabled;
         this.capacity = Math.max(1, capacity);
         this.refillPerSecond = Math.max(0.1, refillPerSecond);
+        this.maxKeys = Math.max(1, maxKeys);
+        this.keyIdleNanos = Math.max(Duration.ofSeconds(1).toNanos(), keyIdle.toNanos());
+        this.overflowBucket = new Bucket(this.capacity, this.refillPerSecond);
+        this.lastCleanupNanos = System.nanoTime();
     }
 
     @Override
@@ -53,11 +69,7 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         if (clientKey == null) {
             return chain.filter(exchange);
         }
-        if (buckets.size() > 10000) {
-            buckets.clear();
-        }
-        Bucket bucket = buckets.computeIfAbsent(clientKey,
-                key -> new Bucket(capacity, refillPerSecond));
+        Bucket bucket = bucketFor(clientKey);
         if (!bucket.tryConsume()) {
             ServerHttpResponse response = exchange.getResponse();
             response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
@@ -72,10 +84,39 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
         return chain.filter(exchange);
     }
 
+    private Bucket bucketFor(String clientKey) {
+        Bucket existing = buckets.get(clientKey);
+        if (existing != null) {
+            return existing;
+        }
+        if (buckets.size() >= maxKeys) {
+            evictIdleBuckets();
+            if (buckets.size() >= maxKeys) {
+                return overflowBucket;
+            }
+        }
+        return buckets.computeIfAbsent(clientKey, key -> new Bucket(capacity, refillPerSecond));
+    }
+
+    private void evictIdleBuckets() {
+        long now = System.nanoTime();
+        // Run the scan at most once per second to avoid work on every new key.
+        if (now - lastCleanupNanos < 1_000_000_000L) {
+            return;
+        }
+        lastCleanupNanos = now;
+        buckets.entrySet().removeIf(entry -> entry.getValue().isIdle(now, keyIdleNanos));
+    }
+
     private String clientKey(ServerHttpRequest request) {
         String forwarded = request.getHeaders().getFirst("X-Forwarded-For");
         if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
+            // Use the last hop added by our own proxy, not a client-supplied first value.
+            String[] parts = forwarded.split(",");
+            String last = parts[parts.length - 1].trim();
+            if (!last.isEmpty()) {
+                return last;
+            }
         }
         return request.getRemoteAddress() == null ? null : request.getRemoteAddress().getAddress().getHostAddress();
     }
@@ -86,37 +127,37 @@ public class RateLimitFilter implements GlobalFilter, Ordered {
     }
 
     private static final class Bucket {
-        private final double capacity;
+        private final int capacity;
         private final double refillPerSecond;
-        private final AtomicInteger tokens;
+        private double tokens;
         private long lastRefillNanos;
+        private long lastSeenNanos;
 
         private Bucket(int capacity, double refillPerSecond) {
             this.capacity = capacity;
             this.refillPerSecond = refillPerSecond;
-            this.tokens = new AtomicInteger(capacity);
+            this.tokens = capacity;
             this.lastRefillNanos = System.nanoTime();
+            this.lastSeenNanos = this.lastRefillNanos;
         }
 
         synchronized boolean tryConsume() {
             long now = System.nanoTime();
+            lastSeenNanos = now;
             double elapsedSeconds = (now - lastRefillNanos) / 1_000_000_000.0;
             if (elapsedSeconds > 0) {
-                int refill = (int) Math.floor(elapsedSeconds * refillPerSecond);
-                if (refill > 0) {
-                    tokens.set((int) Math.min(capacity, tokens.get() + refill));
-                    lastRefillNanos = now;
-                }
+                tokens = Math.min(capacity, tokens + elapsedSeconds * refillPerSecond);
+                lastRefillNanos = now;
             }
-            while (true) {
-                int current = tokens.get();
-                if (current <= 0) {
-                    return false;
-                }
-                if (tokens.compareAndSet(current, current - 1)) {
-                    return true;
-                }
+            if (tokens < 1.0) {
+                return false;
             }
+            tokens -= 1.0;
+            return true;
+        }
+
+        synchronized boolean isIdle(long now, long idleNanos) {
+            return now - lastSeenNanos > idleNanos;
         }
     }
 }

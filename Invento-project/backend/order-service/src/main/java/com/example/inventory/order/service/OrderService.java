@@ -25,6 +25,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -159,8 +161,25 @@ public class OrderService {
                     "The inventory service did not respond; the order was not created. Retry with the same key.");
         }
 
-        // From here on the stock is reserved. If the order write fails, the transaction
-        // rolls back, so release the reservation to avoid orphaned reserved stock.
+        // From here on the stock is reserved. If the order write fails, or the commit
+        // itself fails after this method returns, release the reservation to avoid
+        // orphaned reserved stock. The release is idempotent and runs at most once.
+        java.util.concurrent.atomic.AtomicBoolean compensated = new java.util.concurrent.atomic.AtomicBoolean(false);
+        Runnable compensateOnce = () -> {
+            if (compensated.compareAndSet(false, true)) {
+                compensateReservation(reservation.reservationId(), saved.getOrderNumber());
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != TransactionSynchronization.STATUS_COMMITTED) {
+                        compensateOnce.run();
+                    }
+                }
+            });
+        }
         try {
             saved.setReservationId(reservation.reservationId());
             transition(saved, OrderStatus.CONFIRMED, actor,
@@ -169,7 +188,7 @@ public class OrderService {
             saveIdempotency(key, requestHash, saved.getId());
             publish("OrderConfirmed", saved, actor, "Stock reserved and order confirmed");
         } catch (RuntimeException ex) {
-            compensateReservation(reservation.reservationId(), saved.getOrderNumber(), ex);
+            compensateOnce.run();
             throw ex;
         }
         log.info("Order {} confirmed with reservation {}", saved.getOrderNumber(), reservation.reservationId());
@@ -177,7 +196,7 @@ public class OrderService {
     }
 
     /** Releases a reservation whose order write failed, so stock is not held forever. */
-    private void compensateReservation(String reservationId, String orderNumber, RuntimeException cause) {
+    private void compensateReservation(String reservationId, String orderNumber) {
         try {
             InventoryClient.ReservationView released = inventoryClient.release(reservationId);
             log.warn("Order write failed for {}; released reservation {} (status {})",

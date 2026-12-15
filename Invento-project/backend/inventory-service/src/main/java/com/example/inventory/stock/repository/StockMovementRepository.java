@@ -31,5 +31,26 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, St
 
     List<StockMovement> findTop20ByOrderByCreatedAtDesc();
 
-    List<StockMovement> findByCreatedAtAfterOrderByCreatedAtAsc(Instant from);
+    /**
+     * Sum of ISSUE quantity per product and UTC day. Aggregation runs in the database,
+     * so the insight endpoints do not load every movement row into memory.
+     * Columns: product_id (String), day (java.sql.Date), qty (Number).
+     */
+    @Query(value = """
+            SELECT product_id, CAST(created_at AS DATE) AS issue_day, SUM(quantity) AS qty
+              FROM stock_movement
+             WHERE movement_type = 'ISSUE' AND created_at >= :from
+             GROUP BY product_id, CAST(created_at AS DATE)
+            """, nativeQuery = true)
+    List<Object[]> sumIssuesByDay(@Param("from") Instant from);
+
+    @Query("""
+            select m from StockMovement m
+            where m.movementType = :type
+              and m.createdAt >= :from
+              and abs(m.quantity) >= :minAbs
+            """)
+    List<StockMovement> findLargeMovements(@Param("type") MovementType type,
+                                           @Param("from") Instant from,
+                                           @Param("minAbs") int minAbs);
 }

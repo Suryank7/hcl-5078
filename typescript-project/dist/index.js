@@ -10,5 +10,11 @@ function hello(name, age) {
     console.log(`My age is ${age}.`);
 }
 hello("Suryank", 22);
+// string number, boolean, bitint, synbol, null, undefined(basic types)
+//     object, union, generic, any, unknown, conditional types
+let uname = "Rajiv";
+uname = null;
+const user = users.find((name) => name === "C");
+console.log(user);
 export {};
 //# sourceMappingURL=index.js.map

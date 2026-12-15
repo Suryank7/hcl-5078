@@ -22,6 +22,29 @@ public interface InventoryBalanceRepository extends JpaRepository<InventoryBalan
 
     List<InventoryBalance> findByWarehouseId(String warehouseId);
 
+    /**
+     * Total available quantity per product, grouped in the database.
+     * Columns: product_id (String), available (Number).
+     */
+    @Query("""
+            select b.productId, sum(b.onHandQty - b.reservedQty)
+              from InventoryBalance b
+             group by b.productId
+            """)
+    List<Object[]> sumAvailableByProduct();
+
+    @Query("""
+            select b from InventoryBalance b
+             where b.onHandQty < 0 or b.reservedQty < 0 or b.reservedQty > b.onHandQty
+            """)
+    List<InventoryBalance> findInconsistent();
+
+    @Query("""
+            select b from InventoryBalance b join fetch b.warehouse w
+             where b.productId = :productId
+            """)
+    List<InventoryBalance> findByProductIdWithWarehouse(@Param("productId") String productId);
+
     @Query("""
             select b from InventoryBalance b join b.warehouse w
             where (:productId is null or b.productId = :productId)

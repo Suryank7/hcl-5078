@@ -38,4 +38,7 @@ public interface StockReservationRepository extends JpaRepository<StockReservati
                                   Pageable pageable);
 
     List<StockReservation> findByStatusAndExpiresAtBefore(ReservationStatus status, Instant cutoff);
+
+    List<StockReservation> findTop200ByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(ReservationStatus status,
+                                                                                    Instant cutoff);
 }

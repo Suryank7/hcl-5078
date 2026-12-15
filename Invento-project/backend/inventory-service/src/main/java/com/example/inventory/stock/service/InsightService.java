@@ -67,45 +67,38 @@ public class InsightService {
         }
         Instant now = Instant.now();
         Instant from = now.minus(lookbackDays, ChronoUnit.DAYS);
-        List<StockMovement> movements = movementRepository.findByCreatedAtAfterOrderByCreatedAtAsc(from);
-
-        Map<String, List<StockMovement>> issuesByProduct = new HashMap<>();
-        for (StockMovement movement : movements) {
-            if (movement.getMovementType() == MovementType.ISSUE) {
-                issuesByProduct.computeIfAbsent(movement.getProductId(), key -> new ArrayList<>()).add(movement);
-            }
-        }
+        Map<String, Map<LocalDate, Integer>> issuesByProduct = loadDailyIssues(from);
 
         Map<String, Integer> availableByProduct = new HashMap<>();
-        for (InventoryBalance balance : balanceRepository.findAll()) {
-            availableByProduct.merge(balance.getProductId(), balance.getAvailableQty(), Integer::sum);
+        for (Object[] row : balanceRepository.sumAvailableByProduct()) {
+            availableByProduct.put((String) row[0], ((Number) row[1]).intValue());
         }
 
+        LocalDate last7Date = now.minus(7, ChronoUnit.DAYS).atZone(ZoneOffset.UTC).toLocalDate();
+        LocalDate prev7Date = now.minus(14, ChronoUnit.DAYS).atZone(ZoneOffset.UTC).toLocalDate();
+
         List<InsightDto.ForecastItem> items = new ArrayList<>();
-        for (Map.Entry<String, List<StockMovement>> entry : issuesByProduct.entrySet()) {
+        for (Map.Entry<String, Map<LocalDate, Integer>> entry : issuesByProduct.entrySet()) {
             String productId = entry.getKey();
-            List<StockMovement> issues = entry.getValue();
-            int totalIssued = issues.stream().mapToInt(StockMovement::getQuantity).sum();
+            Map<LocalDate, Integer> daily = new TreeMap<>(entry.getValue());
+            int totalIssued = daily.values().stream().mapToInt(Integer::intValue).sum();
             BigDecimal avgDaily = BigDecimal.valueOf(totalIssued)
                     .divide(BigDecimal.valueOf(lookbackDays), 2, RoundingMode.HALF_UP);
             int forecastQty = (int) Math.ceil(avgDaily.doubleValue() * days);
             int available = availableByProduct.getOrDefault(productId, 0);
             int suggestedReorder = Math.max(0, forecastQty - available);
 
-            Instant last7From = now.minus(7, ChronoUnit.DAYS);
-            Instant prev7From = now.minus(14, ChronoUnit.DAYS);
-            int last7 = issues.stream().filter(m -> !m.getCreatedAt().isBefore(last7From))
-                    .mapToInt(StockMovement::getQuantity).sum();
-            int prev7 = issues.stream().filter(m -> !m.getCreatedAt().isBefore(prev7From)
-                    && m.getCreatedAt().isBefore(last7From)).mapToInt(StockMovement::getQuantity).sum();
+            int last7 = 0;
+            int prev7 = 0;
+            for (Map.Entry<LocalDate, Integer> day : daily.entrySet()) {
+                if (!day.getKey().isBefore(last7Date)) {
+                    last7 += day.getValue();
+                } else if (!day.getKey().isBefore(prev7Date)) {
+                    prev7 += day.getValue();
+                }
+            }
             BigDecimal trendPct = prev7 == 0 ? null
                     : BigDecimal.valueOf((last7 - prev7) * 100.0 / prev7).setScale(1, RoundingMode.HALF_UP);
-
-            Map<LocalDate, Integer> daily = new TreeMap<>();
-            for (StockMovement movement : issues) {
-                LocalDate date = movement.getCreatedAt().atZone(ZoneOffset.UTC).toLocalDate();
-                daily.merge(date, movement.getQuantity(), Integer::sum);
-            }
 
             items.add(new InsightDto.ForecastItem(productId, totalIssued, avgDaily, forecastQty,
                     available, suggestedReorder, trendPct, daily));
@@ -122,9 +115,7 @@ public class InsightService {
         if (quantity <= 0) {
             throw BusinessException.badRequest("INVALID_QUANTITY", "quantity must be positive.");
         }
-        List<InventoryBalance> balances = balanceRepository.findAll().stream()
-                .filter(balance -> balance.getProductId().equals(productId))
-                .toList();
+        List<InventoryBalance> balances = balanceRepository.findByProductIdWithWarehouse(productId);
         if (balances.isEmpty()) {
             throw BusinessException.notFound("RESOURCE_NOT_FOUND",
                     "No stock balance exists for product " + productId + ".");
@@ -164,40 +155,26 @@ public class InsightService {
         Instant now = Instant.now();
         List<InsightDto.Alert> alerts = new ArrayList<>();
 
-        for (InventoryBalance balance : balanceRepository.findAll()) {
-            if (balance.getOnHandQty() < 0 || balance.getReservedQty() < 0
-                    || balance.getReservedQty() > balance.getOnHandQty()) {
-                alerts.add(new InsightDto.Alert("CRITICAL", "INCONSISTENT_BALANCE",
-                        balance.getProductId(), balance.getWarehouse().getId(), balance.getId(),
-                        "onHand=" + balance.getOnHandQty() + ", reserved=" + balance.getReservedQty()
-                                + " is negative or reserved exceeds on-hand.", now));
-            }
+        for (InventoryBalance balance : balanceRepository.findInconsistent()) {
+            alerts.add(new InsightDto.Alert("CRITICAL", "INCONSISTENT_BALANCE",
+                    balance.getProductId(), balance.getWarehouse().getId(), balance.getId(),
+                    "onHand=" + balance.getOnHandQty() + ", reserved=" + balance.getReservedQty()
+                            + " is negative or reserved exceeds on-hand.", now));
         }
 
-        List<StockMovement> recent = movementRepository
-                .findByCreatedAtAfterOrderByCreatedAtAsc(now.minus(7, ChronoUnit.DAYS));
-        for (StockMovement movement : recent) {
-            if (movement.getMovementType() == MovementType.ADJUSTMENT
-                    && Math.abs(movement.getQuantity()) >= largeAdjustmentThreshold) {
-                alerts.add(new InsightDto.Alert("MEDIUM", "LARGE_ADJUSTMENT", movement.getProductId(),
-                        movement.getWarehouseId(), movement.getId(),
-                        "Adjustment of " + movement.getQuantity() + " units reached the threshold "
-                                + largeAdjustmentThreshold + ". Reason: "
-                                + (movement.getReason() == null ? "not supplied" : movement.getReason()),
-                        movement.getCreatedAt()));
-            }
+        List<StockMovement> largeAdjustments = movementRepository.findLargeMovements(
+                MovementType.ADJUSTMENT, now.minus(7, ChronoUnit.DAYS), largeAdjustmentThreshold);
+        for (StockMovement movement : largeAdjustments) {
+            alerts.add(new InsightDto.Alert("MEDIUM", "LARGE_ADJUSTMENT", movement.getProductId(),
+                    movement.getWarehouseId(), movement.getId(),
+                    "Adjustment of " + movement.getQuantity() + " units reached the threshold "
+                            + largeAdjustmentThreshold + ". Reason: "
+                            + (movement.getReason() == null ? "not supplied" : movement.getReason()),
+                    movement.getCreatedAt()));
         }
 
         Instant issueFrom = now.minus(30, ChronoUnit.DAYS);
-        Map<String, Map<LocalDate, Integer>> dailyIssues = new HashMap<>();
-        for (StockMovement movement : movementRepository.findByCreatedAtAfterOrderByCreatedAtAsc(issueFrom)) {
-            if (movement.getMovementType() != MovementType.ISSUE) {
-                continue;
-            }
-            LocalDate date = movement.getCreatedAt().atZone(ZoneOffset.UTC).toLocalDate();
-            dailyIssues.computeIfAbsent(movement.getProductId(), key -> new HashMap<>())
-                    .merge(date, movement.getQuantity(), Integer::sum);
-        }
+        Map<String, Map<LocalDate, Integer>> dailyIssues = loadDailyIssues(issueFrom);
         for (Map.Entry<String, Map<LocalDate, Integer>> entry : dailyIssues.entrySet()) {
             int daysInWindow = 30;
             double mean = entry.getValue().values().stream().mapToInt(Integer::intValue).sum()
@@ -223,7 +200,7 @@ public class InsightService {
         }
 
         for (StockReservation reservation : reservationRepository
-                .findByStatusAndExpiresAtBefore(ReservationStatus.ACTIVE, now)) {
+                .findTop200ByStatusAndExpiresAtBeforeOrderByExpiresAtAsc(ReservationStatus.ACTIVE, now)) {
             alerts.add(new InsightDto.Alert("HIGH", "EXPIRED_ACTIVE_RESERVATION", null,
                     reservation.getWarehouseId(), reservation.getId(),
                     "Reservation for order " + reservation.getOrderId() + " passed its expiry at "
@@ -233,6 +210,19 @@ public class InsightService {
         alerts.sort(Comparator.comparingInt((InsightDto.Alert alert) -> severityRank(alert.severity()))
                 .thenComparing(InsightDto.Alert::detectedAt, Comparator.reverseOrder()));
         return new InsightDto.AnomalyResponse(now, alerts.size(), alerts);
+    }
+
+    private Map<String, Map<LocalDate, Integer>> loadDailyIssues(Instant from) {
+        Map<String, Map<LocalDate, Integer>> result = new HashMap<>();
+        for (Object[] row : movementRepository.sumIssuesByDay(from)) {
+            String productId = (String) row[0];
+            Object dayValue = row[1];
+            LocalDate day = dayValue instanceof java.sql.Date sqlDate
+                    ? sqlDate.toLocalDate() : (LocalDate) dayValue;
+            int quantity = ((Number) row[2]).intValue();
+            result.computeIfAbsent(productId, key -> new HashMap<>()).merge(day, quantity, Integer::sum);
+        }
+        return result;
     }
 
     private int severityRank(String severity) {

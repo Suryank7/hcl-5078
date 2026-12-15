@@ -55,6 +55,8 @@ app:
     enabled: ${RATE_LIMIT_ENABLED:true}
     capacity: ${RATE_LIMIT_CAPACITY:120}
     refill-per-second: ${RATE_LIMIT_REFILL_PER_SECOND:20}
+    max-keys: ${RATE_LIMIT_MAX_KEYS:10000}
+    key-idle: PT10M
 
 management:
   endpoints:
