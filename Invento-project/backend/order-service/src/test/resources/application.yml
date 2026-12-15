@@ -25,3 +25,8 @@ eureka:
 app:
   events:
     publish: false
+    consume: false
+  orders:
+    reconciliation-enabled: false
+  outbox:
+    enabled: false

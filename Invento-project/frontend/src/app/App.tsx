@@ -24,6 +24,7 @@ import { NotificationsPage } from '../pages/NotificationsPage'
 import { UsersPage } from '../pages/admin/UsersPage'
 import { RolesPage } from '../pages/admin/RolesPage'
 import { ReportsPage } from '../pages/ReportsPage'
+import { InsightsPage } from '../pages/InsightsPage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { EmptyState } from '../components/ui'
 
@@ -96,6 +97,7 @@ export default function App() {
           }
         />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/insights" element={<InsightsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route
           path="*"

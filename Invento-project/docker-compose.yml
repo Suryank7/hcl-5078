@@ -8,8 +8,6 @@ name: invento
 x-service-env: &service-env
   DB_HOST: mysql
   DB_PORT: 3306
-  DB_USERNAME: ${DB_USERNAME:-inventory_app}
-  DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
   EUREKA_SERVER_URL: http://eureka-server:8761/eureka/
   JWT_ISSUER: ${JWT_ISSUER:-inventory-auth}
   JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
@@ -29,6 +27,12 @@ services:
       MYSQL_USER: ${DB_USERNAME:-inventory_app}
       MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       MYSQL_DATABASE: inventory_auth
+      # Used once by infrastructure/mysql/init/02-create-app-users.sh on first start.
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?set CATALOG_DB_PASSWORD in .env}
+      STOCK_DB_PASSWORD: ${STOCK_DB_PASSWORD:?set STOCK_DB_PASSWORD in .env}
+      ORDERS_DB_PASSWORD: ${ORDERS_DB_PASSWORD:?set ORDERS_DB_PASSWORD in .env}
+      NOTIFY_DB_PASSWORD: ${NOTIFY_DB_PASSWORD:?set NOTIFY_DB_PASSWORD in .env}
     ports:
       # 13306 on the host: a local MySQL often owns 3306 already.
       - "13306:3306"
@@ -89,6 +93,8 @@ services:
       <<: *service-env
       SERVER_PORT: 8081
       DB_NAME: inventory_auth
+      DB_USERNAME: ${AUTH_DB_USERNAME:-auth_app}
+      DB_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD in .env}
       # Off by default: a production start creates one admin from ADMIN_PASSWORD instead.
       DEMO_USERS_ENABLED: ${DEMO_USERS_ENABLED:-false}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
@@ -105,6 +111,8 @@ services:
       <<: *service-env
       SERVER_PORT: 8082
       DB_NAME: inventory_catalog
+      DB_USERNAME: ${CATALOG_DB_USERNAME:-catalog_app}
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD:?set CATALOG_DB_PASSWORD in .env}
     mem_limit: 512m
     depends_on:
       mysql: { condition: service_healthy }
@@ -118,6 +126,8 @@ services:
       <<: *service-env
       SERVER_PORT: 8083
       DB_NAME: inventory_stock
+      DB_USERNAME: ${STOCK_DB_USERNAME:-stock_app}
+      DB_PASSWORD: ${STOCK_DB_PASSWORD:?set STOCK_DB_PASSWORD in .env}
       RESERVATION_TTL: ${RESERVATION_TTL:-PT2H}
     mem_limit: 512m
     depends_on:
@@ -133,6 +143,8 @@ services:
       <<: *service-env
       SERVER_PORT: 8084
       DB_NAME: inventory_orders
+      DB_USERNAME: ${ORDERS_DB_USERNAME:-orders_app}
+      DB_PASSWORD: ${ORDERS_DB_PASSWORD:?set ORDERS_DB_PASSWORD in .env}
     mem_limit: 512m
     depends_on:
       mysql: { condition: service_healthy }
@@ -147,6 +159,8 @@ services:
       <<: *service-env
       SERVER_PORT: 8085
       DB_NAME: inventory_notifications
+      DB_USERNAME: ${NOTIFY_DB_USERNAME:-notify_app}
+      DB_PASSWORD: ${NOTIFY_DB_PASSWORD:?set NOTIFY_DB_PASSWORD in .env}
     mem_limit: 512m
     depends_on:
       mysql: { condition: service_healthy }
@@ -174,6 +188,45 @@ services:
     ports:
       - "5173:80"
 
+  # Monitoring is opt-in: docker compose --profile monitoring up -d
+  # No host ports are published; use an SSH tunnel or add a loopback binding.
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    profiles: ["monitoring"]
+    mem_limit: 256m
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    profiles: ["monitoring"]
+    mem_limit: 128m
+    volumes:
+      - ./infrastructure/monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  # Automated MySQL backups: docker compose --profile backup up -d backup
+  backup:
+    image: mysql:8.4
+    profiles: ["backup"]
+    mem_limit: 128m
+    depends_on:
+      mysql: { condition: service_healthy }
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      KEEP_DAYS: ${KEEP_DAYS:-14}
+    volumes:
+      - ./infrastructure/mysql/backup-loop.sh:/usr/local/bin/backup-loop.sh:ro
+      - ./backups:/backups
+    entrypoint: ["bash", "/usr/local/bin/backup-loop.sh"]
+
 volumes:
   mysql-data:
   kafka-data:
+  prometheus-data:

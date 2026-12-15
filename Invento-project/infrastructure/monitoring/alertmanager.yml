@@ -1,0 +1,9 @@
+# Default route: alerts are visible in the Alertmanager UI but no external channel is
+# configured. Add a webhook, email or Slack receiver here for real notifications.
+route:
+  receiver: default
+  group_by: ['alertname']
+  repeat_interval: 4h
+
+receivers:
+  - name: default

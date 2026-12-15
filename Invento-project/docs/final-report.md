@@ -284,6 +284,50 @@ registration and Kafka event delivery. Still open for a public launch: the items
 "Not implemented" and "Still open before a public launch" in `docs/production.md`
 (refresh tokens, transactional outbox, reconciliation, edge rate limiting, monitoring).
 
+## Production hardening — 15 December 2026
+
+Implemented after the Docker verification:
+
+- **Transactional outbox** in inventory-service and order-service: an `outbox_event` row is
+  written in the same transaction as the business change. `OutboxRelay` publishes PENDING
+  rows to Kafka every 5 seconds, retries up to 10 times, then moves the event to a
+  dead-letter topic (`inventory-events-dlq`, `order-events-dlq`). A Micrometer gauge
+  `invento_outbox_pending` exposes the backlog.
+- **Compensation and reconciliation**: if the order write fails after a reservation
+  succeeds, order-service releases the reservation. `OrderReconciliationJob` runs every
+  5 minutes: it rejects `PENDING_STOCK` orders without a reservation (after a 2 minute
+  grace) and cancels `CONFIRMED`/`PROCESSING` orders whose reservation is `EXPIRED` or
+  `RELEASED`.
+- **Refresh tokens**: login returns an opaque refresh token (stored as a SHA-256 hash,
+  7 day default TTL). `POST /api/v1/auth/refresh` rotates it; `POST /api/v1/auth/logout`
+  revokes it. The React console refreshes an expired access token once on 401 and calls
+  logout on sign-out. Covered by two new tests in `AuthFlowIT`.
+- **Automatic cancel on reservation expiry**: order-service consumes `inventory-events`.
+  A `ReservationExpired` event cancels the matching order (or rejects it if still
+  `PENDING_STOCK`). The reconciliation job is the fallback if the event is missed.
+- **Rate limiting and basic WAF**: the gateway has a per-IP token bucket
+  (`app.rate-limit.*`, default 120 burst and 20 requests/second) that returns 429
+  `RATE_LIMITED`. nginx limits `/api/` and `/api/v1/auth/login` (10 requests/minute),
+  caps request bodies at 1 MB, blocks hidden files and script extensions.
+- **Monitoring and alerts**: every service exposes `/actuator/prometheus`. Prometheus,
+  Alertmanager and alert rules are in `infrastructure/monitoring/` and start with the
+  `monitoring` compose profile. Rules cover service down, 5xx rate, outbox backlog and
+  JVM heap. No external alert channel is configured yet.
+- **Intelligent features (rule-based, deterministic)**: `/api/v1/insights/forecast`
+  (moving average of daily issued quantity, suggested reorder), `/api/v1/insights/allocation`
+  (rank warehouses by available stock, pick the largest active warehouse that can fulfil the
+  full quantity) and `/api/v1/insights/anomalies` (negative/inconsistent balances, large
+  adjustments, issue spikes above mean + 2 sigma, expired active reservations). The
+  console has a new **Insights** page under Engagement.
+- **One database user per schema**: `infrastructure/mysql/init/02-create-app-users.sh`
+  creates `auth_app`, `catalog_app`, `stock_app`, `orders_app`, `notify_app`; each service
+  connects with its own credentials from `.env`.
+- **Automated backups**: `backup` compose profile runs `infrastructure/mysql/backup-loop.sh`
+  daily into `./backups` and keeps 14 days by default.
+
+Still open: alert delivery channel, instant access-token revocation (logout revokes the
+refresh token only), email/SMS notification channels, end-to-end tests, and log collection.
+
 ## How to verify the delivered system
 
 ```bash

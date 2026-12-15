@@ -31,6 +31,18 @@ The MySQL init script creates `inventory_auth`, `inventory_catalog`, `inventory_
 `inventory_orders`, `inventory_notifications` and grants the application user access.
 Flyway then creates the tables in each schema.
 
+### Optional profiles
+
+```bash
+# Prometheus (scrapes /actuator/prometheus) and Alertmanager with alert rules
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile monitoring up -d
+# Daily MySQL backups into ./backups
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile backup up -d backup
+```
+
+If the MySQL data volume already exists, the per-schema user script does not run again;
+run it manually as shown in `docs/production.md`.
+
 ### Build only one service image
 
 ```bash
@@ -71,6 +83,12 @@ and check `AUTH-SERVICE`, `CATALOG-SERVICE`, `INVENTORY-SERVICE`, `ORDER-SERVICE
 | `DEMO_USERS_ENABLED` | auth | seeds the four development accounts; default false |
 | `ADMIN_PASSWORD` | auth | creates one admin on first start; remove it after that |
 | `VITE_API_BASE_URL` | frontend build | empty = relative `/api` via nginx |
+| `JWT_REFRESH_TTL` | auth | refresh token lifetime, default `P7D` |
+| `AUTH_DB_PASSWORD` / `CATALOG_DB_PASSWORD` / `STOCK_DB_PASSWORD` / `ORDERS_DB_PASSWORD` / `NOTIFY_DB_PASSWORD` | mysql init + one service each | one user per schema |
+| `OUTBOX_ENABLED` | order, inventory | default true; relay publishes outbox rows |
+| `ORDER_RECONCILIATION_ENABLED` | order | default true; fallback reconciliation job |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_CAPACITY`, `RATE_LIMIT_REFILL_PER_SECOND` | gateway | gateway token bucket |
+| `BACKUP_INTERVAL_HOURS`, `KEEP_DAYS` | backup profile | automated MySQL dumps |
 
 Never commit `.env`. Rotate `JWT_SECRET` and `INTERNAL_API_KEY` per environment.
 

@@ -27,6 +27,8 @@ app:
     expiry-scan-enabled: false
   events:
     publish: false
+  outbox:
+    enabled: false
 
 logging:
   level:

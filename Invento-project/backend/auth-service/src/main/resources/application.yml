@@ -37,6 +37,7 @@ app:
     issuer: ${JWT_ISSUER:inventory-auth}
     secret: ${JWT_SECRET:dev-only-inventory-secret-change-me-please-32b}
     access-token-ttl: ${JWT_TTL:PT8H}
+    refresh-token-ttl: ${JWT_REFRESH_TTL:P7D}
   cors:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
   demo-users:
@@ -54,7 +55,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: when_authorized

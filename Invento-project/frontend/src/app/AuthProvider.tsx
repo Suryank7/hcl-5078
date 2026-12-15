@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, loadSession, saveSession, type StoredSession } from '../lib/api'
+import { api, loadSession, logoutRequest, saveSession, type StoredSession } from '../lib/api'
 import type { LoginResponse, Role } from '../types'
 
 interface AuthContextValue {
@@ -16,7 +16,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(() => loadSession())
 
   const logout = useCallback(() => {
-    saveSession(null)
+    void logoutRequest()
     setSession(null)
   }, [])
 
@@ -31,6 +31,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const next: StoredSession = {
       accessToken: response.accessToken,
       expiresAt: response.expiresAt,
+      refreshToken: response.refreshToken,
+      refreshExpiresAt: response.refreshExpiresAt,
       user: {
         id: response.user.id,
         username: response.user.username,

@@ -21,7 +21,7 @@ spring:
         - id: inventory-service
           uri: lb://INVENTORY-SERVICE
           predicates:
-            - Path=/api/v1/warehouses/**,/api/v1/inventory/**,/api/v1/reservations/**
+            - Path=/api/v1/warehouses/**,/api/v1/inventory/**,/api/v1/reservations/**,/api/v1/insights/**
         - id: order-service
           uri: lb://ORDER-SERVICE
           predicates:
@@ -50,11 +50,17 @@ eureka:
   instance:
     prefer-ip-address: true
 
+app:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    capacity: ${RATE_LIMIT_CAPACITY:120}
+    refill-per-second: ${RATE_LIMIT_REFILL_PER_SECOND:20}
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,gateway
+        include: health,info,gateway,prometheus
   endpoint:
     health:
       show-details: always

@@ -156,6 +156,25 @@ Create request:
 | GET | `/notifications/unread-count` | `{ "unread": 3 }` |
 | PATCH | `/notifications/{id}/read` | marks read |
 
+## Authentication
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| POST | `/auth/login` | returns access token, `refreshToken`, `refreshExpiresAt` and user |
+| POST | `/auth/refresh` | body `{ "refreshToken": "..." }`; rotates the refresh token and returns a new pair; 401 `INVALID_REFRESH_TOKEN` if revoked or expired |
+| POST | `/auth/logout` | body `{ "refreshToken": "..." }`; revokes the refresh token |
+
+## Insights
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/insights/forecast?days=7&lookbackDays=30` | moving average of daily ISSUE quantity, forecast quantity, available stock, suggested reorder and 7-day trend |
+| GET | `/insights/allocation?productId=...&quantity=...` | ranked warehouse candidates and the chosen warehouse |
+| GET | `/insights/anomalies` | rule-based alerts: inconsistent balance, large adjustment, issue spike, expired active reservation |
+
+Rate limit: the gateway returns 429 `RATE_LIMITED` when a client IP exceeds its token bucket
+(nginx also answers 503 when its `limit_req` zone is exceeded).
+
 ## Quick API walkthrough (curl)
 
 ```bash

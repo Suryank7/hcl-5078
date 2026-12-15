@@ -73,13 +73,13 @@ reservation status. A reservation that expired or was fulfilled blocks the trans
 | --- | --- |
 | Stock insufficient | Order stored as REJECTED, stock untouched, `409 INSUFFICIENT_STOCK` with per-line availability |
 | Inventory Service unreachable | Transaction rolls back, no order exists, `503 DEPENDENCY_UNAVAILABLE`; the client retries with the same key |
-| Inventory available but order update fails | Compensating release is not yet automated; documented as a reconciliation gap |
-| Kafka broker down | Business transaction still commits; the event is logged as lost (no outbox) |
+| Inventory available but order update fails | Order Service compensates by calling release on the reservation; the reconciliation job also catches stuck orders |
+| Kafka broker down | Event stays in the `outbox_event` table; `OutboxRelay` retries and moves events to a dead-letter topic after 10 attempts |
 
-The **transactional outbox is not implemented**. Events are published through
-`@TransactionalEventListener(AFTER_COMMIT)`, which guarantees no event for a rolled-back
-change, but not at-least-once delivery across a broker outage. This is the first item in
-the deferred list.
+**Transactional outbox**: order-service and inventory-service write the event row in the
+same database transaction as the business change. A scheduled relay publishes PENDING rows
+to Kafka and marks them PUBLISHED. Delivery is at-least-once; the stable event id lets
+consumers deduplicate.
 
 ## Expiring reservations
 
@@ -88,8 +88,21 @@ job every 5 minutes finds ACTIVE reservations past expiry and releases each one 
 transaction with a row lock, then publishes `ReservationExpired`. A fulfilled reservation
 can never be released by this job.
 
-The owning order is **not** changed automatically. The order remains CONFIRMED and an
-operator must cancel it. This rule is deliberate: the Order Service owns order state.
+The Order Service listens for `ReservationExpired` on `inventory-events` and cancels the
+matching order automatically (or rejects it if still PENDING_STOCK). `OrderReconciliationJob`
+runs every 5 minutes as a fallback: it rejects PENDING_STOCK orders without a reservation
+and cancels CONFIRMED/PROCESSING orders whose reservation is EXPIRED or RELEASED.
+
+## Production hardening
+
+- **Outbox and relay**: see Failure behaviour above.
+- **Rate limiting and WAF**: gateway token bucket per client IP (`app.rate-limit.*`) and
+  nginx `limit_req` zones for `/api/` and sign-in, with body-size and script-extension rules.
+- **Monitoring**: every service exposes `/actuator/prometheus`; Prometheus and Alertmanager
+  run under the `monitoring` compose profile with rules in `infrastructure/monitoring/`.
+- **Insights** (`/api/v1/insights/**`): forecast = moving average of daily ISSUE quantity;
+  allocation = rank active warehouses by available stock; anomalies = balance checks, large
+  adjustments, issue spikes above mean + 2 sigma and expired active reservations.
 
 ## Security
 

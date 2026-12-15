@@ -4,6 +4,8 @@ const TOKEN_KEY = 'invento.auth'
 export interface StoredSession {
   accessToken: string
   expiresAt: string
+  refreshToken?: string
+  refreshExpiresAt?: string
   user: {
     id: string
     username: string
@@ -31,9 +33,20 @@ export function loadSession(): StoredSession | null {
     const raw = localStorage.getItem(TOKEN_KEY)
     if (!raw) return null
     const session = JSON.parse(raw) as StoredSession
-    if (!session.accessToken || new Date(session.expiresAt).getTime() < Date.now()) {
+    if (!session.accessToken) {
       localStorage.removeItem(TOKEN_KEY)
       return null
+    }
+    const accessExpired = new Date(session.expiresAt).getTime() < Date.now()
+    if (accessExpired) {
+      const canRefresh =
+        !!session.refreshToken &&
+        !!session.refreshExpiresAt &&
+        new Date(session.refreshExpiresAt).getTime() > Date.now()
+      if (!canRefresh) {
+        localStorage.removeItem(TOKEN_KEY)
+        return null
+      }
     }
     return session
   } catch {
@@ -69,7 +82,61 @@ interface RequestOptions {
   signal?: AbortSignal
 }
 
+async function tryRefresh(): Promise<boolean> {
+  const session = loadSession()
+  if (!session?.refreshToken) return false
+  try {
+    const response = await fetch(`${BASE_URL}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: session.refreshToken }),
+    })
+    if (!response.ok) return false
+    const data = (await response.json()) as {
+      accessToken: string
+      expiresAt: string
+      refreshToken?: string
+      refreshExpiresAt?: string
+    }
+    if (!data.accessToken) return false
+    saveSession({
+      ...session,
+      accessToken: data.accessToken,
+      expiresAt: data.expiresAt,
+      refreshToken: data.refreshToken ?? session.refreshToken,
+      refreshExpiresAt: data.refreshExpiresAt ?? session.refreshExpiresAt,
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function logoutRequest() {
+  const session = loadSession()
+  if (session?.refreshToken) {
+    try {
+      await fetch(`${BASE_URL}/api/v1/auth/logout`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      })
+    } catch {
+      // Logging out locally is still correct when the API is unreachable.
+    }
+  }
+  saveSession(null)
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return send<T>(path, options, true)
+}
+
+async function send<T>(path: string, options: RequestOptions, allowRefresh: boolean): Promise<T> {
   const session = loadSession()
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -103,6 +170,15 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      allowRefresh &&
+      !path.startsWith('/api/v1/auth/login') &&
+      !path.startsWith('/api/v1/auth/refresh') &&
+      (await tryRefresh())
+    ) {
+      return send<T>(path, options, false)
+    }
     const upstreamDown = [500, 502, 503, 504].includes(response.status) && !payload?.code
     const code = payload?.code ?? (upstreamDown ? 'UPSTREAM_UNAVAILABLE' : 'REQUEST_FAILED')
     const message =

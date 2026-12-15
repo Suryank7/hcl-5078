@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface SalesOrderRepository extends JpaRepository<SalesOrder, String> {
@@ -16,6 +18,8 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, String> 
     Optional<SalesOrder> findByOrderNumber(String orderNumber);
 
     long countByStatus(OrderStatus status);
+
+    List<SalesOrder> findByStatusIn(Collection<OrderStatus> statuses);
 
     @Query("""
             select distinct o from SalesOrder o

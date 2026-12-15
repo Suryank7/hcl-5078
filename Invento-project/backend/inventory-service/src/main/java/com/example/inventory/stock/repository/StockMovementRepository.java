@@ -30,4 +30,6 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, St
                                Pageable pageable);
 
     List<StockMovement> findTop20ByOrderByCreatedAtDesc();
+
+    List<StockMovement> findByCreatedAtAfterOrderByCreatedAtAsc(Instant from);
 }

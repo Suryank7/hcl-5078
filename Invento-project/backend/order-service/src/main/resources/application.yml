@@ -29,6 +29,11 @@ spring:
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: ${KAFKA_ORDER_CONSUMER_GROUP:order-service}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
   cloud:
     openfeign:
       client:
@@ -55,9 +60,20 @@ app:
     allowed-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
   orders:
     currency: ${ORDER_CURRENCY:INR}
+    reconciliation-enabled: ${ORDER_RECONCILIATION_ENABLED:true}
+    reconciliation-interval: PT5M
+    pending-stock-grace: PT2M
   events:
     publish: ${KAFKA_EVENTS_ENABLED:true}
     topic: order-events
+    consume: ${KAFKA_CONSUMER_ENABLED:true}
+    inventory-topic: ${INVENTORY_EVENTS_TOPIC:inventory-events}
+    consumer-group: ${KAFKA_ORDER_CONSUMER_GROUP:order-service}
+  outbox:
+    enabled: ${OUTBOX_ENABLED:true}
+    relay-interval: PT5S
+    max-attempts: 10
+    dead-letter-topic: order-events-dlq
 
 springdoc:
   api-docs:

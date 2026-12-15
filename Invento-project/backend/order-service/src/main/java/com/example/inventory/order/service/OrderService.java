@@ -159,14 +159,116 @@ public class OrderService {
                     "The inventory service did not respond; the order was not created. Retry with the same key.");
         }
 
-        saved.setReservationId(reservation.reservationId());
-        transition(saved, OrderStatus.CONFIRMED, actor,
-                "Stock reserved for all lines (reservation " + reservation.reservationId() + ")");
-        orderRepository.save(saved);
-        saveIdempotency(key, requestHash, saved.getId());
-        publish("OrderConfirmed", saved, actor, "Stock reserved and order confirmed");
+        // From here on the stock is reserved. If the order write fails, the transaction
+        // rolls back, so release the reservation to avoid orphaned reserved stock.
+        try {
+            saved.setReservationId(reservation.reservationId());
+            transition(saved, OrderStatus.CONFIRMED, actor,
+                    "Stock reserved for all lines (reservation " + reservation.reservationId() + ")");
+            orderRepository.saveAndFlush(saved);
+            saveIdempotency(key, requestHash, saved.getId());
+            publish("OrderConfirmed", saved, actor, "Stock reserved and order confirmed");
+        } catch (RuntimeException ex) {
+            compensateReservation(reservation.reservationId(), saved.getOrderNumber(), ex);
+            throw ex;
+        }
         log.info("Order {} confirmed with reservation {}", saved.getOrderNumber(), reservation.reservationId());
         return new CreateOutcome(toResponse(saved), true, false, null, null, null);
+    }
+
+    /** Releases a reservation whose order write failed, so stock is not held forever. */
+    private void compensateReservation(String reservationId, String orderNumber, RuntimeException cause) {
+        try {
+            InventoryClient.ReservationView released = inventoryClient.release(reservationId);
+            log.warn("Order write failed for {}; released reservation {} (status {})",
+                    orderNumber, reservationId, released.status());
+        } catch (RuntimeException releaseError) {
+            log.error("Could not release reservation {} after failed order write for {}: {}",
+                    reservationId, orderNumber, releaseError.getMessage());
+        }
+    }
+
+    /**
+     * Reconciliation: a PENDING_STOCK order without a reservation is an incomplete create
+     * (the process stopped before reservation). Reject it so it is not stuck forever.
+     */
+    @Transactional
+    public boolean rejectStuckPending(String orderId, Instant olderThan) {
+        SalesOrder order = orderRepository.findById(orderId).orElse(null);
+        if (order == null || order.getStatus() != OrderStatus.PENDING_STOCK
+                || order.getReservationId() != null || order.getUpdatedAt().isAfter(olderThan)) {
+            return false;
+        }
+        Actor system = new Actor("SYSTEM", "System");
+        transition(order, OrderStatus.REJECTED, system,
+                "Order creation did not complete; no stock reservation exists");
+        orderRepository.save(order);
+        publish("OrderRejected", order, system, "Order creation did not complete");
+        log.warn("Reconciliation rejected stuck order {}", order.getOrderNumber());
+        return true;
+    }
+
+    /**
+     * Reconciliation: cancel an active order whose reservation is no longer ACTIVE
+     * (for example EXPIRED after the expiry job released the stock).
+     */
+    @Transactional
+    public boolean cancelIfReservationInactive(String orderId) {
+        SalesOrder order = orderRepository.findById(orderId).orElse(null);
+        if (order == null || order.getReservationId() == null) {
+            return false;
+        }
+        if (order.getStatus() != OrderStatus.CONFIRMED && order.getStatus() != OrderStatus.PROCESSING) {
+            return false;
+        }
+        InventoryClient.ReservationView reservation;
+        try {
+            reservation = inventoryClient.get(order.getReservationId());
+        } catch (RuntimeException ex) {
+            log.warn("Reconciliation could not read reservation {} for {}: {}",
+                    order.getReservationId(), order.getOrderNumber(), ex.getMessage());
+            return false;
+        }
+        if (!"EXPIRED".equals(reservation.status()) && !"RELEASED".equals(reservation.status())) {
+            return false;
+        }
+        Actor system = new Actor("SYSTEM", "System");
+        transition(order, OrderStatus.CANCELLED, system,
+                "Reservation is " + reservation.status() + "; order cancelled by reconciliation");
+        orderRepository.save(order);
+        publish("OrderCancelled", order, system, "Reservation expired and stock released");
+        log.warn("Reconciliation cancelled order {} (reservation {})", order.getOrderNumber(), reservation.status());
+        return true;
+    }
+
+    /**
+     * Auto-cancel when the inventory service publishes ReservationExpired. Idempotent:
+     * a missing order, a finished order or a different reservation makes it a no-op.
+     */
+    @Transactional
+    public boolean cancelForExpiredReservation(String orderNumber, String reservationId) {
+        SalesOrder order = orderRepository.findByOrderNumber(orderNumber).orElse(null);
+        if (order == null) {
+            return false;
+        }
+        if (order.getReservationId() != null && reservationId != null
+                && !order.getReservationId().equals(reservationId)) {
+            return false;
+        }
+        Actor system = new Actor("SYSTEM", "System");
+        if (order.getStatus() == OrderStatus.PENDING_STOCK) {
+            transition(order, OrderStatus.REJECTED, system,
+                    "Reservation expired before the order was confirmed");
+        } else if (order.getStatus() == OrderStatus.CONFIRMED || order.getStatus() == OrderStatus.PROCESSING) {
+            transition(order, OrderStatus.CANCELLED, system,
+                    "Reservation expired; order cancelled automatically");
+        } else {
+            return false;
+        }
+        orderRepository.save(order);
+        publish("OrderCancelled", order, system, "Reservation expired and stock released");
+        log.warn("Order {} auto-cancelled after reservation {} expired", orderNumber, reservationId);
+        return true;
     }
 
     @Transactional
@@ -380,7 +482,7 @@ public class OrderService {
         record.setRequestHash(requestHash);
         record.setResponseReference(orderId);
         record.setCreatedAt(Instant.now());
-        idempotencyRepository.save(record);
+        idempotencyRepository.saveAndFlush(record);
     }
 
     private SalesOrder find(String orderId) {

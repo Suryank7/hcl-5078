@@ -85,7 +85,7 @@ class OrderServiceTest {
         assertThat(outcome.order().reservationId()).isEqualTo("res-1");
         assertThat(outcome.order().subtotal()).isEqualByComparingTo("4500.00");
         verify(events).publishEvent(any(com.example.inventory.order.event.OrderEvent.class));
-        verify(idempotencyRepository).save(any(IdempotencyRecord.class));
+        verify(idempotencyRepository).saveAndFlush(any(IdempotencyRecord.class));
     }
 
     @Test

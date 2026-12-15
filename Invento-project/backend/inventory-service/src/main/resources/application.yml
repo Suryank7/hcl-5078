@@ -53,6 +53,11 @@ app:
   events:
     publish: ${KAFKA_EVENTS_ENABLED:true}
     topic: inventory-events
+  outbox:
+    enabled: ${OUTBOX_ENABLED:true}
+    relay-interval: PT5S
+    max-attempts: 10
+    dead-letter-topic: inventory-events-dlq
 
 springdoc:
   api-docs:

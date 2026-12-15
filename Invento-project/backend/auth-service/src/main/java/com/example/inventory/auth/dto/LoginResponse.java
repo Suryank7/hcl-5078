@@ -7,6 +7,8 @@ public record LoginResponse(
         String tokenType,
         long expiresInSeconds,
         Instant expiresAt,
+        String refreshToken,
+        Instant refreshExpiresAt,
         UserResponse user
 ) {
 }

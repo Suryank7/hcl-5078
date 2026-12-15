@@ -64,18 +64,19 @@ in a production build.
 
 ## 5. Database users per schema
 
-The initial script grants one application user access to all five schemas. For production,
-create one user per schema:
+The MySQL init script `02-create-app-users.sh` now creates one user per schema
+(`auth_app`, `catalog_app`, `stock_app`, `orders_app`, `notify_app`) from the
+`AUTH_DB_PASSWORD`, `CATALOG_DB_PASSWORD`, `STOCK_DB_PASSWORD`, `ORDERS_DB_PASSWORD` and
+`NOTIFY_DB_PASSWORD` values in `.env`. Each service connects with only its own user.
 
-```sql
-CREATE USER 'auth_app'@'%' IDENTIFIED BY '...';
-GRANT SELECT, INSERT, UPDATE, DELETE ON inventory_auth.* TO 'auth_app'@'%';
--- repeat for catalog_app/inventory_catalog, stock_app/inventory_stock,
--- orders_app/inventory_orders and notify_app/inventory_notifications
+This runs on the **first** MySQL start. If the `invento_mysql-data` volume already exists
+from an older setup, run the script again against the running MySQL:
+
+```bash
+docker compose exec -T -e AUTH_DB_PASSWORD=... -e CATALOG_DB_PASSWORD=... \
+  -e STOCK_DB_PASSWORD=... -e ORDERS_DB_PASSWORD=... -e NOTIFY_DB_PASSWORD=... \
+  mysql bash /docker-entrypoint-initdb.d/02-create-app-users.sh
 ```
-
-Then give each service its own credentials. The current compose file uses one shared user,
-so this step needs a small change to `x-service-env` and to the MySQL init script.
 
 ## 6. Backups
 
@@ -86,8 +87,14 @@ files older than `KEEP_DAYS` (default 14).
 MYSQL_ROOT_PASSWORD=... BACKUP_DIR=/srv/invento/backups ./infrastructure/mysql/backup.sh
 ```
 
-Add it to cron, and copy the files off the host. Test a restore on a spare schema before
-you rely on it:
+Or run the built-in backup container, which uses `infrastructure/mysql/backup-loop.sh`
+and repeats every `BACKUP_INTERVAL_HOURS` (default 24) into `./backups`:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile backup up -d backup
+```
+
+Copy the files off the host. Test a restore on a spare schema before you rely on it:
 
 ```bash
 gunzip -c backups/inventory_stock_*.sql.gz | docker compose exec -T mysql mysql -uroot -p
@@ -98,7 +105,21 @@ gunzip -c backups/inventory_stock_*.sql.gz | docker compose exec -T mysql mysql 
 The production overlay removes the host ports for MySQL, Kafka, Eureka, the gateway and
 the services. Only ports 80 and 443 stay open. Keep the host firewall closed for the rest.
 
-## 8. Check after start
+## 8. Monitoring and alerts
+
+Start Prometheus and Alertmanager with the `monitoring` profile:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile monitoring up -d
+```
+
+Prometheus scrapes `/actuator/prometheus` on every service. Rules in
+`infrastructure/monitoring/alerts.yml` alert on: service down, 5xx rate above 5%, outbox
+backlog above 10, and JVM heap above 90%. The services do not publish monitoring ports on
+the host. Alertmanager has no external channel configured yet; add a webhook or email
+receiver in `infrastructure/monitoring/alertmanager.yml`.
+
+## 9. Check after start
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
@@ -111,8 +132,8 @@ register to confirm the Kafka flow.
 
 ## Still open before a public launch
 
-- Rate limiting and a web application firewall at the edge.
-- Refresh tokens and token revocation; sign-out is client-side only.
-- A transactional outbox so an event cannot be lost between commit and publish.
-- Reconciliation for a reservation whose order write failed.
-- Monitoring, log collection and an alert on service health.
+- Alert delivery (webhook, email, Slack) in `alertmanager.yml`, plus log collection.
+- Access tokens stay valid until they expire (8h default); logout revokes the refresh
+token only. Shorten `JWT_TTL` or add a token deny-list if you need instant access revoke.
+- Email/SMS notification channels (in-app notifications only today).
+- Scale the gateway rate limiter with a shared store if you run more than one gateway.

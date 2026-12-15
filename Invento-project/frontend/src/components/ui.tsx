@@ -151,6 +151,7 @@ const registerLabels: { match: RegExp; label: string }[] = [
   { match: /^\/orders\/[^/]+$/, label: 'Orders · Order detail' },
   { match: /^\/notifications$/, label: 'Engagement · Notifications register' },
   { match: /^\/reports$/, label: 'Engagement · Reports & analytics' },
+  { match: /^\/insights$/, label: 'Engagement · Insights' },
   { match: /^\/users$/, label: 'Admin · Users register' },
   { match: /^\/admin\/roles$/, label: 'Admin · Roles & permissions register' },
   { match: /^\/profile$/, label: 'Admin · Settings' },

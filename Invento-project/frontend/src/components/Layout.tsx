@@ -59,6 +59,7 @@ const navigation: { section: string; items: NavItem[] }[] = [
     items: [
       { to: '/notifications', label: 'Notifications', badge: true },
       { to: '/reports', label: 'Reports' },
+      { to: '/insights', label: 'Insights' },
     ],
   },
   {

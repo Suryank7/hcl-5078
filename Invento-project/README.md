@@ -168,9 +168,19 @@ idempotent through the `Idempotency-Key` header and a database unique constraint
 - `docs/traceability.md` — requirement → implementation → test matrix
 - `docs/final-report.md` — what is done, tested, partial or not implemented
 
+## Production features
+
+- Transactional outbox with retry and a dead-letter topic (order and inventory events).
+- Order compensation and a reconciliation job for failed order writes and expired reservations.
+- Refresh tokens with rotation and revocation; automatic order cancel on reservation expiry.
+- Gateway and nginx rate limiting, basic WAF rules and a 1 MB request body limit.
+- Prometheus metrics and alert rules (`monitoring` profile), daily MySQL backups (`backup` profile).
+- One database user per service schema.
+- Rule-based insights: demand forecast, warehouse allocation and anomaly detection
+  under `Engagement → Insights` (`/api/v1/insights/**`).
+
 ## Known gaps
 
-The intelligent extensions (demand forecasting, warehouse allocation, anomaly detection)
-are **not implemented**. Reservation expiry is implemented. Kafka event consumption was
-verified end-to-end with the Docker Compose stack. Details and the honest status of
-every item are in `docs/final-report.md`.
+Still open: alert delivery channel, instant access-token revocation (logout revokes the
+refresh token only), email/SMS channels, end-to-end browser tests and log collection.
+Details are in `docs/final-report.md` and `docs/production.md`.

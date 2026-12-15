@@ -38,6 +38,8 @@ export interface LoginResponse {
   tokenType: string
   expiresInSeconds: number
   expiresAt: string
+  refreshToken?: string
+  refreshExpiresAt?: string
   user: User
 }
 

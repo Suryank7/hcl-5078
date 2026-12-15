@@ -2,6 +2,7 @@ package com.example.inventory.auth.controller;
 
 import com.example.inventory.auth.dto.LoginRequest;
 import com.example.inventory.auth.dto.LoginResponse;
+import com.example.inventory.auth.dto.RefreshRequest;
 import com.example.inventory.auth.dto.UserResponse;
 import com.example.inventory.auth.service.AuthService;
 import com.example.inventory.commons.security.CurrentUser;
@@ -38,9 +39,18 @@ public class AuthController {
         return authService.currentUser(CurrentUser.userId());
     }
 
+    @PostMapping("/refresh")
+    @Operation(summary = "Exchange a valid refresh token for a new access and refresh token pair")
+    public LoginResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return authService.refresh(request.refreshToken());
+    }
+
     @PostMapping("/logout")
-    @Operation(summary = "Logout. Tokens are stateless, so the client discards the token.")
-    public ResponseEntity<Void> logout() {
+    @Operation(summary = "Revoke the refresh token. Access tokens expire on their own.")
+    public ResponseEntity<Void> logout(@RequestBody(required = false) RefreshRequest request) {
+        if (request != null) {
+            authService.logout(request.refreshToken());
+        }
         return ResponseEntity.noContent().build();
     }
 }
