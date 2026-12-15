@@ -87,7 +87,7 @@ and check `AUTH-SERVICE`, `CATALOG-SERVICE`, `INVENTORY-SERVICE`, `ORDER-SERVICE
 | `AUTH_DB_PASSWORD` / `CATALOG_DB_PASSWORD` / `STOCK_DB_PASSWORD` / `ORDERS_DB_PASSWORD` / `NOTIFY_DB_PASSWORD` | mysql init + one service each | one user per schema |
 | `OUTBOX_ENABLED` | order, inventory | default true; relay publishes outbox rows |
 | `ORDER_RECONCILIATION_ENABLED` | order | default true; fallback reconciliation job |
-| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_CAPACITY`, `RATE_LIMIT_REFILL_PER_SECOND` | gateway | gateway token bucket |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_CAPACITY`, `RATE_LIMIT_REFILL_PER_SECOND`, `RATE_LIMIT_MAX_KEYS` | gateway | gateway token bucket; `RATE_LIMIT_MAX_KEYS` bounds bucket memory (default 10000) |
 | `BACKUP_INTERVAL_HOURS`, `KEEP_DAYS` | backup profile | automated MySQL dumps |
 
 Never commit `.env`. Rotate `JWT_SECRET` and `INTERNAL_API_KEY` per environment.
@@ -100,7 +100,6 @@ Never commit `.env`. Rotate `JWT_SECRET` and `INTERNAL_API_KEY` per environment.
 - Use managed secrets instead of `.env` files.
 - Scale stateless services; the reservation logic already relies on the database, not on
   instance memory.
-- Add the transactional outbox before calling the event flow production-ready.
 - Demo users are off by default; `docs/production.md` has the full host checklist,
   including TLS, backups and one database user per schema.
 - Start the hardened stack with

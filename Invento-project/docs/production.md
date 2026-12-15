@@ -137,3 +137,8 @@ register to confirm the Kafka flow.
 token only. Shorten `JWT_TTL` or add a token deny-list if you need instant access revoke.
 - Email/SMS notification channels (in-app notifications only today).
 - Scale the gateway rate limiter with a shared store if you run more than one gateway.
+- The outbox relay provides at-least-once delivery. A duplicate is possible if a row is
+  published but the status update fails, or if several instances relay the same row.
+  Consumers deduplicate on the event id. The inventory event consumer does not store
+  processed ids, so a duplicate `ReservationExpired` is harmless through the idempotent
+  cancel logic only.

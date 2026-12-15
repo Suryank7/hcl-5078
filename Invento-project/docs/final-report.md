@@ -328,6 +328,34 @@ Implemented after the Docker verification:
 Still open: alert delivery channel, instant access-token revocation (logout revokes the
 refresh token only), email/SMS notification channels, end-to-end tests, and log collection.
 
+## Review fixes — 15 December 2026
+
+- **Outbox relay transactions**: the relay no longer holds one database transaction while
+  it waits on Kafka. Each send runs outside a transaction, and each row status update runs
+  in its own short transaction. A dead-letter send is now awaited before the row is marked
+  `DEAD`. A failed status save no longer rolls back other rows. Duplicate delivery is
+  still possible on crash or with several relay instances (at-least-once, keyed by event id).
+- **Order compensation**: the reservation release now also runs when the transaction
+  fails at commit time, not only when a write inside `create` throws. The release runs at
+  most once and is idempotent on the inventory side.
+- **Rate limiter memory**: the map is no longer cleared when full (that let an attacker
+  reset all limits). Idle buckets expire after `key-idle` (10 minutes), the map is capped
+  by `max-keys`, and extra clients share one overflow bucket. The limiter reads the last
+  `X-Forwarded-For` hop (the one added by our proxy) instead of the client-supplied first
+  value.
+- **Insights query cost**: forecast and anomaly issue sums now use a `GROUP BY` database
+  query instead of loading all movement rows. Anomalies query only inconsistent balances
+  and large adjustments and read at most 200 expired reservations. Allocation fetches one
+  product's balances with the warehouse joined.
+- **Tests added**: `OutboxRelayTest` (4), `InsightServiceIT` (3), `RateLimitFilterTest` (3)
+  and 5 new cases in `OrderServiceTest` (compensation on order write failure and on
+  idempotency write failure, auto-cancel on expiry, stuck pending reject). Full backend
+  package: 49 tests, 0 failures, 0 errors (auth 8, gateway 3, inventory 21, order 17).
+  Surefire now passes `-Dnet.bytebuddy.experimental=true` because the local Java 27
+  runtime needs it for Mockito.
+- **Live check still skipped**: the C: drive had under 1 GB free during this review, so the
+  Docker stack was not started. The new database queries were run on H2 only, not MySQL.
+
 ## How to verify the delivered system
 
 ```bash
