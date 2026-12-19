@@ -5,6 +5,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "control_plane_audit_records")
 @Getter
@@ -27,4 +29,5 @@ public class ControllerPlaneAuditRecord {
     private Long durationMs;
     private String result;
     private String details;
+    private LocalDateTime createdAt;
 }

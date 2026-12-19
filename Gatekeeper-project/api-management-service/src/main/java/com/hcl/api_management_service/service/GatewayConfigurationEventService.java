@@ -1,5 +1,6 @@
 package com.hcl.api_management_service.service;
 
+import com.hcl.api_management_service.event.GatewayConfigurationChange;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -18,7 +19,7 @@ public class GatewayConfigurationEventService {
                         Long configurationVersion) {
 
 
-        eventPublisher.publishEvent(new GatewayConfigurationChangeEvent(
+        eventPublisher.publishEvent(new GatewayConfigurationChange(
                 UUID.randomUUID().toString(), "GATEWAY_CONFIGURATION_CHANGED", changeType,
                 organizationId, routeId, configurationVersion, LocalDateTime.now()));
     }

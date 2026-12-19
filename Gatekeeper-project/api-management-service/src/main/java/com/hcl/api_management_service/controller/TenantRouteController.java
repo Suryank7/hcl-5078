@@ -1,13 +1,20 @@
 package com.hcl.api_management_service.controller;
 
 
+import com.hcl.api_management_service.dto.requestDto.RouteRequest;
+import com.hcl.api_management_service.dto.requestDto.RouteStatusRequest;
+import com.hcl.api_management_service.dto.responseDto.AuditRecordResponse;
+import com.hcl.api_management_service.dto.responseDto.RouteResponse;
+import com.hcl.api_management_service.dto.responseDto.RouteVersionResponse;
+import com.hcl.api_management_service.service.RouteService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("api/tenant")
+@RequestMapping("/api/tenant")
 public class TenantRouteController {
 
     //CRUD for routes

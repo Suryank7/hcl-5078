@@ -1,19 +1,34 @@
 package com.hcl.api_management_service.service;
 
+import com.hcl.api_management_service.dto.requestDto.HeaderRuleRequest;
 import com.hcl.api_management_service.dto.requestDto.RouteRequest;
 import com.hcl.api_management_service.dto.requestDto.RouteStatusRequest;
+import com.hcl.api_management_service.dto.responseDto.AuditRecordResponse;
 import com.hcl.api_management_service.dto.responseDto.RouteResponse;
+import com.hcl.api_management_service.dto.responseDto.RouteVersionResponse;
 import com.hcl.api_management_service.entity.ApiRoute;
+import com.hcl.api_management_service.entity.ControllerPlaneAuditRecord;
 import com.hcl.api_management_service.entity.Organization;
+import com.hcl.api_management_service.entity.OrganizationStatus;
+import com.hcl.api_management_service.entity.RouteConfigurationVersion;
+import com.hcl.api_management_service.entity.RouteHeaderRule;
 import com.hcl.api_management_service.exception.ApiException;
+import com.hcl.api_management_service.repository.ApiRouteRepository;
+import com.hcl.api_management_service.repository.ControlPlaneAuditRecordRepository;
+import com.hcl.api_management_service.repository.RouteConfigurationVersionRepository;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 public class RouteService {
@@ -289,10 +304,10 @@ public class RouteService {
 
         List<AuditRecordResponse> response = new ArrayList<AuditRecordResponse>();
 
-        List<ControlPlaneAuditRecord> records = auditRecordRepository
+        List<ControllerPlaneAuditRecord> records = auditRecordRepository
                 .findAllByOrganizationIdOrderByCreatedAtDesc(organization.getId());
 
-        for(ControlPlaneAuditRecord record : records) {
+        for(ControllerPlaneAuditRecord record : records) {
             response.add(AuditRecordResponse.from(record));
         }
         return response;

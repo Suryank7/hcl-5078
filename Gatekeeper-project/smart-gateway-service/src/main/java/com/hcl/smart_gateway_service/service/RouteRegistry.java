@@ -2,9 +2,9 @@ package com.hcl.smart_gateway_service.service;
 
 import com.hcl.smart_gateway_service.dto.responseDto.CompiledRoute;
 import com.hcl.smart_gateway_service.dto.responseDto.GatewayRoute;
-import org.springframework.boot.security.autoconfigure.web.PathPattern;
 import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
 
 import java.util.*;

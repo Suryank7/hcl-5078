@@ -22,7 +22,7 @@ public class GatewayConfigurationKafkaPublisher {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void publish(GatewayConfigurationChangeEvent event) {
+    public void publish(GatewayConfigurationChange event) {
 
         String key = event.getOrganizationId() + ":" +
                 (event.getRouteId() == null ? "organization" : event.getRouteId());

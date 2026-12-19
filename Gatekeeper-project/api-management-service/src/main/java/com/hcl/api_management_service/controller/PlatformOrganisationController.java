@@ -5,7 +5,8 @@ import com.hcl.api_management_service.dto.requestDto.OrganizationRequest;
 import com.hcl.api_management_service.dto.requestDto.OrganizationStatusRequest;
 import com.hcl.api_management_service.dto.requestDto.TenantAdminRequest;
 import com.hcl.api_management_service.dto.responseDto.OrganizationResponse;
-import com.hcl.api_management_service.service.OrganisationService;
+import com.hcl.api_management_service.dto.responseDto.TenantAdminResponse;
+import com.hcl.api_management_service.service.OrganizationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,23 +19,15 @@ import java.util.List;
 @RequestMapping("api/platform/organizations")
 public class PlatformOrganisationController {
 
-    private final OrganisationService organisationService;
+    private final OrganizationService organizationService;
 
-    public PlatformOrganisationController(OrganisationService organisationService) {
-        this.organisationService
-                 = organisationService;
+    public PlatformOrganisationController(OrganizationService organizationService) {
+        this.organizationService = organizationService;
     }
 
     //CRUD-->organisattion & tennat admin
 
 //    1. Create
-
-    @PostMapping
-    public ResponseEntity<OrganizationResponse> create(
-            @Valid @RequestBody OrganizationRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(organizationService.create(request));
-    }
 
     @PostMapping
     public ResponseEntity<OrganizationResponse> create(

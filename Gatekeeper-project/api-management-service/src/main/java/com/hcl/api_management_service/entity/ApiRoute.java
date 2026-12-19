@@ -1,6 +1,9 @@
 package com.hcl.api_management_service.entity;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -8,6 +11,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+@Entity
+@Table(name = "api_routes")
+@Getter
+@Setter
+@NoArgsConstructor
 public class ApiRoute {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

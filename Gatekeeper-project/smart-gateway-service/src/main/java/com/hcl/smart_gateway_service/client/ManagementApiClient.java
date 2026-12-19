@@ -71,6 +71,6 @@ public class ManagementApiClient {
                 .uri("/api/gateway/routes")
                 .header("Authorization", "Bearer " + token)
                 .retrieve()
-                .body(new Parameterized TypeReference<List<GatewayRoute>>() { });
+                .body(new ParameterizedTypeReference<List<GatewayRoute>>() { });
     }
 }

@@ -1,14 +1,18 @@
 package com.hcl.smart_gateway_service.service;
 
 import com.hcl.smart_gateway_service.dto.responseDto.CompiledRoute;
+import com.hcl.smart_gateway_service.dto.responseDto.GatewayErrorResponse;
 import com.hcl.smart_gateway_service.dto.responseDto.GatewayRoute;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -81,6 +85,9 @@ public class GatewayService {
             //idempotencyService.
         }
 
+        // Proxy forwarding is completed in a later step.
+        return error(HttpStatus.NOT_IMPLEMENTED, "Proxy forwarding is not implemented yet",
+                correlationId, policyHeaders);
     }
 
     private String correlationId(HttpServletRequest request) {

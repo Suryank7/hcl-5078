@@ -10,6 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+@Getter
+@AllArgsConstructor
 public class RouteResponse {
     private Long id;
     private Long organizationId;
@@ -29,8 +31,6 @@ public class RouteResponse {
     private LocalDateTime updatedAt;
 
 
-    @Getter
-    @AllArgsConstructor
     public static RouteResponse from(ApiRoute route) {
         List<HeaderRuleResponse> rules = new ArrayList<HeaderRuleResponse>();
         for(RouteHeaderRule rule : route.getHeaderRules()) {

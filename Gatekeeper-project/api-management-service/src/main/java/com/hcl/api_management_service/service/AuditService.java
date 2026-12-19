@@ -1,6 +1,8 @@
 package com.hcl.api_management_service.service;
 
+import com.hcl.api_management_service.entity.ControllerPlaneAuditRecord;
 import com.hcl.api_management_service.entity.Organization;
+import com.hcl.api_management_service.repository.ControlPlaneAuditRecordRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -26,7 +28,7 @@ public class AuditService {
 
         String actor = authentication == null ? "system" : authentication.getName();
 
-        ControlPlaneAuditRecord record = new ControlPlaneAuditRecord();
+        ControllerPlaneAuditRecord record = new ControllerPlaneAuditRecord();
         record.setOrganization(organization);
         record.setActor(actor);
         record.setAction(action);
