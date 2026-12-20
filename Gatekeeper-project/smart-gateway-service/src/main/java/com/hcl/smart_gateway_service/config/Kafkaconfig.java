@@ -18,4 +18,11 @@ public class Kafkaconfig {
 
         return TopicBuilder.name(topic).partitions(1).replicas(1).build();
     }
+
+    @Bean
+    public NewTopic gatewayAccessEventTopic(
+            @Value("${gateway.kafka.access-event-topic}") String topic) {
+
+        return TopicBuilder.name(topic).partitions(1).replicas(1).build();
+    }
 }

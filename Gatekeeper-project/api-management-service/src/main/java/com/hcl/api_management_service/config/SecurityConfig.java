@@ -56,12 +56,7 @@ public class SecurityConfig {
     public JwtEncoder jwtEncoder(
             @Value("${security.jwt.secret}") String secret) {
 
-        SecretKey secretKey = new SecretKeySpec(
-                secret.getBytes(StandardCharsets.UTF_8),
-                "HmacSHA256"
-        );
-
-        return NimbusJwtEncoder.withSecretKey(secretKey)
+        return NimbusJwtEncoder.withSecretKey(secretKey(secret))
                 .algorithm(MacAlgorithm.HS256)
                 .build();
     }
@@ -70,14 +65,19 @@ public class SecurityConfig {
     public JwtDecoder jwtDecoder(
             @Value("${security.jwt.secret}") String secret) {
 
-        SecretKey secretKey = new SecretKeySpec(
-                secret.getBytes(StandardCharsets.UTF_8),
-                "HmacSHA256"
-        );
-
-        return NimbusJwtDecoder.withSecretKey(secretKey)
+        return NimbusJwtDecoder.withSecretKey(secretKey(secret))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
+    }
+
+    private SecretKey secretKey(String secret) {
+        byte[] keyBytes = secret == null ? new byte[0]
+                : secret.getBytes(StandardCharsets.UTF_8);
+        if (secret == null || secret.trim().isEmpty() || keyBytes.length < 32) {
+            throw new IllegalStateException(
+                    "GATEKEEPER_JWT_SECRET must be set and at least 32 bytes long");
+        }
+        return new SecretKeySpec(keyBytes, "HmacSHA256");
     }
 
     private Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {

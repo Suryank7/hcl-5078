@@ -1,0 +1,1314 @@
+============================== PAGE 1 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  1
+GATEKEEPER
+FRONTEND EXPERIENCE
+& SCREEN DESIGN
+A complete page-by-page React + TypeScript UI proposal for the API governance 
+and gateway platform.
+SCREEN CATALOGUE  •  VISUAL SYSTEM  •  INTERACTION SPECIFICATION  •  RESPONSIVE BEHAVIOUR
+Repository scope: SpringBoot Project / code/gatekeeper
+Frontend stack: React + TypeScript  |  Backend modules: Smart Gateway, API Management, Analytics
+Version 1.0  |  11 December 2026
+
+
+============================== PAGE 2 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  2
+Document Control & Design Status
+Attribute
+Definition
+Document
+Gatekeeper Frontend Experience & Screen Design Specification
+Project source
+adityatandon15/Spring-Framework-Full-Course
+Selected folder
+SpringBoot Project/code/gatekeeper
+Backend modules
+smart-gateway-service; api-management-service; analytics-
+service
+Frontend requirement
+React + TypeScript, as selected in the project brief; no frontend 
+source was visible in the reviewed folder snapshot.
+Backend source baseline
+The preceding repository audit pinned source review to 
+commit 26a53a73e6d205e2fd49bd71bdcdc5c9200d52bf (16 
+September 2026).
+Document status
+Proposed frontend design. It is not a record of an existing UI or 
+verified endpoint implementation.
+Audience
+Frontend developer, backend developer, project owner, mentor 
+and technical reviewer
+How to read this document
+DESIGN PROPOSAL  The screen mockups show how a React + TypeScript control-plane interface could represent the 
+project purpose. They are not screenshots of a running application, and sample records/metrics are not repository data.
+SOURCE-CONFIRMED  The selected backend folder contains three Spring Boot service modules; each has a configured 
+application name/port and a SecurityConfig rule that permits /health while requiring authentication for other requests.
+NOT ESTABLISHED  The reviewed source does not establish route CRUD endpoints, authentication/token format, 
+role/tenant model, analytics event schema, metrics definitions, or a React app contract.
+Evidence labels used in screen specifications
+Label
+Meaning
+How it is used
+Verified
+Directly visible in reviewed repository 
+files.
+Service names, configured ports, 
+Java/Spring baseline and matcher rule.
+Project-aligned proposal
+A UI area that fits the named Gateway / 
+API Management / Analytics 
+responsibilities.
+Route registry, route detail, analytics and 
+service overview screens.
+Illustrative
+Sample labels, values and records used 
+only to make the mockup readable.
+Counts, chart series, example routes, 
+sample targets and response statuses.
+Pending contract
+Requires matching controller, DTO, 
+database/event schema and security 
+contract.
+Form fields, filters, metric dimensions, 
+request detail fields and live actions.
+
+
+============================== PAGE 3 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  3
+1. Project-Aligned Frontend Scope
+Gatekeeper is treated as a platform interface for three backend areas named in the selected folder: Smart Gateway, 
+API Management and Analytics. The frontend is designed as a single control-plane workspace, but this document does 
+not assume that the services already expose a complete end-to-end API.
+1.1 Verified service identity
+Service module
+Configured port
+Frontend responsibility represented
+smart-gateway-service
+8080
+Gateway-facing route operations and 
+route inspection are the most relevant UI 
+concepts.
+api-management-service
+8081
+Management/control-plane workspace 
+supporting route administration 
+concepts.
+analytics-service
+8082
+Usage and traffic-analysis workspace 
+concept.
+1.2 Frontend product objective
+
+Provide one consistent workspace rather than separate service-specific user interfaces.
+
+Make route-oriented work the main operational surface, reflecting the Smart Gateway and API Management 
+module names.
+
+Provide a distinct Analytics area without assuming the exact event schema or metric catalogue.
+
+Expose a Services page that identifies the three configured modules and their ports; live health is shown only 
+when a verified handler/contract exists.
+
+Keep authentication presentation separate from the unverified backend token and identity-provider design.
+1.3 Scope deliberately excluded
+Not designed as a current project page
+Reason
+Tenant / organization administration
+No tenant data model or tenant-specific API contract was 
+established in the reviewed folder.
+User / role administration
+The reviewed SecurityConfig uses authenticated() for non-
+health requests; it does not define role names or user-
+management APIs.
+Rate-limit policy editor
+Redis is declared in a gateway dependency set, but no rate-limit 
+algorithm, policy model or endpoint was verified.
+API subscription / billing / plan pages
+No subscription, billing or quota model is established.
+Developer portal / API documentation catalogue
+No portal-specific route, specification registry or API-docs 
+endpoint is established.
+Integration / event-topic settings
+Kafka dependencies alone do not prove topic names, 
+producer/consumer flows or administration endpoints.
+DESIGN BOUNDARY  The design includes only the route, analytics, service-identity and authentication surfaces that 
+naturally align with the selected project. It does not add unrelated business modules.
+
+
+============================== PAGE 4 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  4
+2. Information Architecture & Navigation
+The proposed application uses a compact four-section navigation. This is a frontend information architecture 
+proposal, not a route structure recovered from a package.json or React Router config.
+Navigation item
+Primary page
+Child views
+Project alignment
+Overview
+Platform overview dashboard
+Summary cards; service 
+module summary; traffic 
+trend placeholder
+Cross-service overview
+API Routes
+Route registry
+Route details; create/edit 
+route
+Gateway + API Management
+Analytics
+Analytics overview
+Usage explorer; request detail
+Analytics
+Services
+Service health / connectivity
+Service card details and 
+health state
+Three configured Spring Boot 
+services
+2.1 Proposed page inventory
+ID
+Page
+Primary user task
+Visual design status
+AUTH-01
+Sign in
+Enter the protected 
+workspace.
+Designed
+OV-01
+Overview dashboard
+Understand platform posture 
+and navigate to key areas.
+Designed; data placeholders
+RT-01
+API route registry
+Find and inspect a route.
+Designed; route schema 
+pending
+RT-02
+Route details
+Review the configuration of 
+one route.
+Designed; field contract 
+pending
+RT-03
+Create / edit route
+Prepare a route definition.
+Designed; persistence API 
+pending
+AN-01
+Analytics overview
+Review usage trends and 
+response distributions.
+Designed; event/metric 
+contract pending
+AN-02
+Usage explorer
+Filter and inspect activity 
+records.
+Designed; query contract 
+pending
+AN-03
+Request details
+Inspect one activity record.
+Designed; event fields 
+pending
+SV-01
+Services
+Review the three service 
+identities and connection 
+status.
+Designed; live health handler 
+pending
+SYS-01
+Shared system states
+Understand loading, empty, 
+denied, unavailable and 
+failure states.
+Specified
+2.2 Navigation and page access
+
+Show the signed-in workspace shell only after the frontend has established an authenticated session using the 
+backend-defined mechanism.
+
+Do not hard-code a Platform Admin / Tenant Admin menu or role matrix until the backend role contract exists.
+
+If a request receives an authorization failure, display the shared access-denied state; do not infer the reason from 
+hidden frontend roles.
+
+Keep route create/edit actions disabled until the relevant API management operations are implemented and 
+documented.
+
+
+============================== PAGE 5 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  5
+3. Visual Design System
+The visual language is a light enterprise console: high-contrast typography, quiet surfaces, restrained purple/blue 
+accents, and status colours used only for meaningful states. The UI avoids a dark background and avoids decorative 
+gradients behind dense operational data.
+3.1 Colour tokens
+Token
+Hex
+Usage
+Canvas
+#F4F6FB
+Main application background.
+Surface
+#FFFFFF
+Cards, tables, forms and navigation.
+Text primary
+#18243B
+Page titles, labels and key values.
+Text secondary
+#6B7890
+Descriptions, metadata and helper text.
+Border
+#E3E8F1
+Card outlines, dividers and input 
+boundaries.
+Primary
+#6558E8
+Primary action, active nav and selected 
+controls.
+Info
+#377AE6
+Links, informational values and neutral 
+trends.
+Success
+#24976D
+Only confirmed successful operational 
+state.
+Warning
+#CE8B2C
+Pending, not checked or needs review.
+Danger
+#D75B64
+Failure, denied or server error state.
+3.2 Typography and spacing
+Element
+Recommended treatment
+Page title
+28–32 px equivalent; semibold/bold; one per page.
+Section title
+16–20 px; semibold.
+Body text
+14–16 px; regular; line height around 1.45.
+Table text
+12–14 px; key values may use medium weight.
+Helper / metadata
+11–12 px; secondary colour; never below comfortable 
+readability.
+Spacing scale
+4 / 8 / 12 / 16 / 24 / 32 px; use multiples consistently.
+Corner radius
+8 px for controls; 12 px for compact panels; 16–18 px for large 
+cards.
+Shadow
+Very light elevation only for floating overlays; cards primarily 
+use borders.
+
+
+============================== PAGE 6 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  6
+3.3 Shared component catalogue
+Component
+Use
+Required behaviour
+AppShell
+Sidebar, header, main content and 
+account area.
+Consistent across all protected pages; 
+responsive collapse on small screens.
+PageHeader
+Title, breadcrumb, short description and 
+page action.
+Primary action aligned to the right; title 
+remains stable.
+MetricCard
+One KPI and supporting context.
+Show unit, period and whether value is 
+live, sample or unavailable.
+DataTable
+Route and request lists.
+Sorting/filtering only when supported by 
+actual query contract; pagination states 
+explicit.
+StatusPill
+State labels.
+Text plus colour; never rely on colour 
+alone.
+FilterBar
+Search and filters.
+Apply/clear behaviour, keyboard access 
+and URL-state decision defined by 
+implementation.
+FormField
+Inputs and validation.
+Visible label, helper/error text, keyboard 
+focus and server-error mapping.
+EmptyState
+No records or unconfigured integration.
+Explain why blank and give a safe next 
+step.
+ConfirmDialog
+Destructive or irreversible action.
+State what will change; require explicit 
+confirmation.
+Toast / Alert
+Operation feedback.
+Announce success/failure accessibly; do 
+not hide critical errors in transient toast 
+only.
+
+
+============================== PAGE 7 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  7
+01. Sign-in
+AUTHENTICATION SHELL · PROVIDER/TOKEN MECHANISM NOT SPECIFIED
+Figure 1. Sign-in — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Allow an authorised person to enter the Gatekeeper workspace. This is a 
+neutral credential-entry concept; it does not claim that the backend 
+currently exposes a login endpoint or uses a particular token format.
+Layout
+Full-height split layout. Left side gives concise product identity and 
+explanatory copy. Right side contains the sign-in card with two input 
+controls and one primary action. On narrow screens the decorative 
+panel disappears and the form becomes the focus.
+Interactions
+Email and password fields support keyboard navigation and visible 
+focus. Continue remains disabled while the submission is pending. 
+Password reveal may be added only if it meets accessibility and threat-
+model expectations. The UI displays backend-returned authentication 
+errors without exposing internal implementation details.
+Data shown
+Email and password are presentation fields only. Token type, refresh 
+lifecycle, MFA, identity provider and session persistence remain 
+undefined by the inspected source.
+States
+Initial, submitting, invalid credentials, network unavailable, account 
+disabled (only if backend explicitly reports it), and authenticated 
+redirect.
+Backend alignment
+All non-/health requests are subject to authenticated() in the three 
+reviewed SecurityConfig classes. No authentication controller or token 
+contract was established in the audited snapshot.
+
+
+============================== PAGE 8 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  8
+02. Overview Dashboard
+PLATFORM LANDING PAGE · ILLUSTRATIVE METRICS
+Figure 2. Overview Dashboard — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Provide a single orientation point across the three named backend 
+modules. Route totals and analytics KPIs are shown as design examples 
+only; the page should not display fabricated values as live production 
+data.
+Layout
+Four KPI cards sit above a traffic trend panel. A service-component 
+panel identifies Smart Gateway, API Management and Analytics and 
+displays their configured port labels. The sample-data ribbon remains 
+visible until live telemetry is connected.
+Interactions
+KPI cards link to their relevant area only when destination pages and 
+data contracts exist. Date range and refresh controls should be added 
+only after aggregation semantics are agreed. A stale-data indicator is 
+required for any cached value.
+Data shown
+Illustrative route count, request total, error share, latency, chart series 
+and service states. The three module names and configured ports are 
+source-backed; all live status/traffic values are not.
+States
+First load skeleton, no telemetry configured, partial service availability, 
+stale analytics, request failure, and fully populated state. Use “Not 
+connected” or “Not checked” instead of green “Healthy” until a live 
+check succeeds.
+Backend alignment
+The UI aligns to the three service identities in the repository. It requires 
+verified health/summary APIs before showing live numbers.
+
+
+============================== PAGE 9 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  9
+03. API Route Registry
+GATEWAY / MANAGEMENT WORKSPACE · ROUTE CONTRACT PENDING
+Figure 3. API Route Registry — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Give the operator one searchable place to inspect route definitions. This 
+screen expresses the project’s route-management intent but is not proof 
+that route list or write endpoints are already implemented.
+Layout
+Page header and New Route action, followed by one compact filter strip 
+and a wide table. Route name/path receives the strongest visual 
+emphasis; method, upstream and state are secondary columns. Overflow 
+actions belong at row level.
+Interactions
+Search is debounced only after a backend search endpoint and 
+supported filters are known. Row click opens detail. New Route 
+navigates to the editor only when the create contract is available. Do not 
+optimistically mark a route active before server confirmation.
+Data shown
+Example route names, paths, target hosts, allowed methods and draft 
+labels are mock records. The actual route entity shape, allowed state 
+values, path grammar and destination format are not verified in the 
+reviewed source.
+States
+Loading skeleton, no routes, filtered no-results, partial failure, row 
+action unavailable and successful list state. Keep the filter values if the 
+API fails so the user can retry.
+Backend alignment
+Route registry is aligned with the Gateway/API Management module 
+names. Concrete routes, DTOs, validation rules and endpoints must be 
+sourced from API Management implementation before wiring.
+
+
+============================== PAGE 10 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  10
+04. Route Details
+READ-ONLY ROUTE VIEW · DETAIL SCHEMA PENDING
+Figure 4. Route Details — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Help an operator understand one route before making changes. The first 
+implementation should be read-only until the backend detail and update 
+contracts are known.
+Layout
+Top identity panel identifies the selected route and its current server-
+returned state. Tab strip groups configuration, traffic and change 
+history. The main column contains route fields; the right column 
+reserves space for summary metadata and state warnings.
+Interactions
+Configuration tab is the initial safe view. Traffic tab is enabled only after 
+an association between route IDs and analytics events is established. 
+Change history is not presented as populated until a persistence/event 
+contract is verified.
+Data shown
+Example path, destination, method list, route state and summary data 
+are illustrative only. Last-updated and traffic counts must be omitted or 
+shown unavailable unless fields are returned by the backend.
+States
+Route not found, access denied, stale version, loading, no traffic 
+association and server unavailable. If configuration cannot be loaded, do 
+not display cached values without a stale marker.
+Backend alignment
+No route entity, route DTO or change history endpoint is established in 
+the reviewed source snapshot. Labels must be mapped to actual 
+response fields later.
+
+
+============================== PAGE 11 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  11
+05. Create / Edit Route
+CONFIGURATION EDITOR · PROPOSED INTERACTION CONTRACT
+Figure 5. Create / Edit Route — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Provide a clear route-definition form while keeping the fields minimal. 
+The form is a proposal to shape the future backend contract, not a claim 
+about an existing schema.
+Layout
+Single-column form within a bounded content panel. Basic fields are 
+grouped together; a side panel explains pre-save validation. The footer 
+actions remain visible and separate from the form body. Advanced 
+policies are intentionally not invented.
+Interactions
+Client validation is limited to user-friendly checks such as required text 
+and basic URL formatting. Server validation is authoritative. On save, 
+disable duplicate submission, retain entered values after validation 
+failure and show the exact field-level response errors if available.
+Data shown
+Proposed labels: display name, public path, upstream target and allowed 
+HTTP methods. Field names, constraints, uniqueness rules, active/draft 
+semantics, header policies and timeout controls are not established in 
+the reviewed source.
+States
+Untouched form, dirty form, client validation failure, server validation 
+failure, save pending, save success, duplicate conflict and cancel-
+confirmation if unsaved changes exist.
+Backend alignment
+The frontend may not persist route changes until API Management 
+exposes documented create/update operations and the backend 
+confirms the authoritative validation model.
+
+
+============================== PAGE 12 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  12
+06. Analytics Overview
+ANALYTICS WORKSPACE · TELEMETRY MODEL PENDING
+Figure 6. Analytics Overview — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Give operators a visual summary of API activity. This screen is 
+intentionally limited to generic request-volume and response-quality 
+concepts; it does not establish the metrics currently produced by 
+analytics-service.
+Layout
+Filter row across the top; KPI cards immediately below; traffic trend and 
+response-group panels at the bottom. Keep metric names, units, 
+aggregation period and comparison baseline visible so figures cannot be 
+misread.
+Interactions
+Changing time window should refetch the aggregation. Cards and chart 
+points should provide a drill-down only when the backend supports a 
+matching query. Empty analytics must not be replaced with zero unless 
+the API explicitly returns zero.
+Data shown
+All displayed numbers, charts, response groups and percentile labels are 
+sample values. Event fields, status aggregation, latency calculation, 
+retention period and supported time ranges are not verified.
+States
+No events yet, analytics service unavailable, partial aggregation, 
+unsupported range, stale dataset and fully populated trend. Show metric 
+methodology in a tooltip or help panel once agreed.
+Backend alignment
+Analytics is aligned to the analytics-service module. Kafka/Mongo 
+dependencies in Maven do not by themselves establish metric 
+definitions or a query API.
+
+
+============================== PAGE 13 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  13
+07. Usage Explorer
+ANALYTICS DRILL-DOWN · EVENT QUERY CONTRACT PENDING
+Figure 7. Usage Explorer — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Allow an operator to narrow down activity and identify an individual 
+request record. This is a proposed presentation pattern and depends on 
+a queryable analytics data contract.
+Layout
+Filter panel at the top and a dense, readable request table below. Time 
+appears first, then method/path, response and duration. Keep the table 
+horizontal on desktop and switch to stacked record cards on mobile.
+Interactions
+Filters should be applied deliberately through an Apply action or 
+documented live-query pattern. Filter state should be visible and 
+clearable. Row selection opens request details. Avoid exposing payloads 
+in tables.
+Data shown
+Timestamps, methods, paths, status codes, latency and route labels are 
+illustrative record fields. No event schema or filter contract was verified 
+in the source snapshot.
+States
+No matches, query in progress, malformed filter, analytics offline, record 
+expired and successful result set. Preserve the query when pagination 
+changes.
+Backend alignment
+Analytics module name supports the general page purpose; the exact 
+Kafka topic, storage model, repository query and API parameters remain 
+unknown.
+
+
+============================== PAGE 14 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  14
+08. Request Details
+ACTIVITY RECORD INSPECTION · SENSITIVE DATA MINIMISED
+Figure 8. Request Details — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Present a structured, read-only diagnostic summary for a single 
+analytics record. The screen intentionally avoids displaying 
+request/response payload bodies by default.
+Layout
+Identity/status strip at the top. Main column shows request metadata; 
+secondary column shows diagnostic context and correlation reference if 
+the backend contract eventually provides one.
+Interactions
+Copy actions may be offered for safe identifiers after field definitions 
+exist. Do not provide replay/resend, payload download or mutation 
+actions unless the backend explicitly supports them and a permission 
+model is defined.
+Data shown
+Request identifier, timestamp, method/path, target, duration, response 
+group and trace/correlation values are illustrative only. No such event 
+fields are confirmed by the inspected Analytics source.
+States
+Record not found, expired record, access denied, unavailable upstream 
+details and partial metadata. Mask secrets and personal data in all 
+diagnostic values.
+Backend alignment
+Analytics event DTOs, field retention and audit access controls must be 
+verified before this view can be connected to live data.
+
+
+============================== PAGE 15 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  15
+09. Services & Health
+SERVICE IDENTITY PAGE · CONFIGURED PORTS VERIFIED
+Figure 9. Services & Health — design mockup; not an existing repository frontend.
+Design area
+Specification
+Purpose
+Expose the three service modules and their configured ports so an 
+operator can orient themselves. A live health badge must reflect an 
+actual successful backend check, not a design assumption.
+Layout
+Three full-width service cards show module name, application identity 
+and configured port. Status region uses “Not checked” by default. The 
+callout describes the current health endpoint evidence limitation.
+Interactions
+Refresh status only when a health endpoint and response shape are 
+confirmed. A service card may link to deployment/diagnostic details in a 
+future iteration, but no such detail page is specified here.
+Data shown
+Service names and port values (8080, 8081, 8082) are taken from the 
+reviewed application properties. The green/amber state in this mock is 
+not a current runtime observation.
+States
+Not checked, checking, reachable, unavailable, timeout and partial 
+status response. Never treat a permitAll matcher as proof that a /health 
+controller returns a health payload.
+Backend alignment
+The reviewed SecurityConfig permits /health, while the earlier source 
+audit did not establish the handler implementation. Live health 
+integration is therefore pending.
+
+
+============================== PAGE 16 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  16
+4. Shared System States & Feedback
+The same state language must appear consistently across all pages. A status code should map to a user-actionable 
+message without leaking stack traces or internal service secrets.
+State
+User-facing presentation
+Recommended action
+Loading
+Skeletons preserve the layout; controls 
+show pending state.
+Wait for the current request; prevent 
+duplicate writes.
+Empty collection
+Explain that no records match the 
+current workspace/filter.
+Clear filters or follow the allowed create 
+flow.
+No telemetry
+“Analytics data is not available yet.” 
+Avoid substituting fake zeroes.
+Check analytics integration status; retry 
+when ready.
+401 / unauthenticated
+Session/sign-in required message.
+Re-authenticate using the backend-
+defined flow.
+403 / forbidden
+“You do not have access to this action.”
+Do not suggest role names unless the 
+backend returns an explanation.
+404 / not found
+The requested resource is unavailable.
+Return to the list; retain search context 
+when possible.
+409 / conflict
+The server rejected the change because 
+current state conflicts.
+Show field or resource-level explanation 
+if returned.
+5xx / dependency unavailable
+“The service could not complete this 
+request.”
+Offer retry for safe reads; do not blindly 
+retry writes.
+Stale content
+Visible “Last updated” / “Data may be 
+outdated” indicator.
+Refresh and explain when the latest fetch 
+failed.
+4.1 Operation feedback rules
+
+Success toast is appropriate for a completed action; the page data must still refresh from the server response.
+
+Critical write failures must remain visible in the form/page and must not disappear after a short toast timeout.
+
+Do not optimistically change route state unless the server returns a confirmed new state or the update contract 
+defines safe optimistic semantics.
+
+Use an idempotent submit guard on create/update actions if the server supports idempotency; do not invent an 
+idempotency header name.
+
+
+============================== PAGE 17 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  17
+5. Responsive, Accessibility & Interaction Rules
+5.1 Responsive behaviour
+Viewport
+Layout behaviour
+Large desktop (
+1280 px)
+≥
+Persistent left rail; wide tables; overview panels in two 
+columns; filters inline.
+Laptop / tablet landscape (900–1279 px)
+Sidebar can collapse to icon rail; KPI grid wraps; secondary 
+panels stack below charts.
+Tablet portrait (600–899 px)
+Navigation becomes collapsible drawer; form sidebars move 
+below the main form; tables scroll horizontally with sticky first 
+column where feasible.
+Mobile (<600 px)
+Single-column cards; top navigation menu; filters open in a 
+sheet; route/request rows become summary cards; full-width 
+form controls.
+5.2 Accessibility requirements
+
+Use semantic headings in order and label every input explicitly.
+
+All interactive controls must be keyboard operable, with a visible focus ring and logical tab order.
+
+Never encode status using colour alone; include text and, where helpful, an icon.
+
+Charts must have a concise textual summary and accessible data alternative.
+
+Tables require column headers, row labels and a coherent screen-reader reading order.
+
+Use accessible names for icon-only actions and provide confirmation for destructive or irreversible changes.
+
+Respect reduced-motion preferences; animation must not be required to understand state changes.
+5.3 Security and data minimisation
+
+Never store passwords or display bearer tokens in the UI.
+
+Do not expose request/response bodies by default in analytics views; redact authorization headers, cookies and 
+sensitive payload fields.
+
+Do not rely on hidden navigation or disabled buttons as authorization. Backend access checks remain 
+authoritative.
+
+Do not store tokens in localStorage by default; choose a storage/session model only after the backend token 
+lifecycle and browser threat model are decided.
+
+
+============================== PAGE 18 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  18
+6. React + TypeScript Frontend Structure
+The following is a proposed maintainable frontend structure for a new React + TypeScript application. It is not an 
+existing folder layout recovered from the repository; no frontend package manifest or TypeScript config was present 
+in the reviewed snapshot.
+Proposed directory
+Responsibility
+src/app/
+Application entry, providers, route definitions and protected-
+shell composition.
+src/layouts/
+AppShell, navigation, topbar and responsive layout behaviour.
+src/pages/auth/
+Sign-in page and authentication status presentation.
+src/pages/overview/
+Platform overview page and summary cards.
+src/pages/routes/
+Route registry, route detail and route editor.
+src/pages/analytics/
+Analytics overview, usage explorer and request detail.
+src/pages/services/
+Service identity and health display.
+src/components/
+Reusable tables, filters, status labels, dialogs, charts and form 
+controls.
+src/features/
+Feature-level hooks, view models and action logic.
+src/api/
+Typed API client, request/response types and error 
+normalisation; paths pending backend contracts.
+src/styles/
+Design tokens, typography, spacing and global styles.
+src/types/
+Shared TypeScript types derived from approved API contracts, 
+not invented entities.
+src/test/
+Component, hook, page and accessibility tests.
+6.1 Suggested frontend route map
+Proposed browser path
+Page
+Implementation note
+/sign-in
+Sign-in
+Route is a frontend proposal; login API 
+path is not known.
+/overview
+Overview
+Requires summary and service-status 
+contracts.
+/routes
+API Route Registry
+Requires route list/search contract.
+/routes/:routeId
+Route Details
+Requires route read contract.
+/routes/new
+Create Route
+Requires create and validation contract.
+/routes/:routeId/edit
+Edit Route
+Requires update contract and 
+concurrency semantics.
+/analytics
+Analytics Overview
+Requires aggregation API and metric 
+definitions.
+/analytics/requests
+Usage Explorer
+Requires event query API.
+/analytics/requests/:requestId
+Request Details
+Requires request-detail schema and 
+access control.
+/services
+Services & Health
+Requires health response contract; 
+configured ports are source values.
+
+
+============================== PAGE 19 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  19
+6.2 TypeScript contract discipline
+
+Define types only after backend DTOs or OpenAPI documents are committed and versioned.
+
+Use discriminated unions for explicit loading, success, empty and error states instead of loosely typed optional 
+properties.
+
+Treat unknown backend enum values safely; do not crash if a new status value appears.
+
+Keep API response types separate from page view models so display formatting does not mutate server contracts.
+6.3 Typed API client boundaries
+Client concern
+Frontend rule
+Why it matters
+Base URL
+Resolve it from deployment 
+configuration; do not hard-code localhost 
+ports in production bundles.
+The backend service ports are local 
+configuration defaults, not external 
+production addresses.
+Authentication
+Centralise credential/session handling in 
+one auth boundary after the backend 
+contract is approved.
+Prevents every feature from 
+implementing its own token logic.
+Errors
+Normalise HTTP failures into a typed 
+error shape while preserving server field 
+errors.
+Page components should not parse 
+arbitrary response text.
+Timeouts
+Use an agreed timeout and display a 
+retry option only when the operation is 
+safe to repeat.
+Avoid duplicate writes and confusing 
+indefinite loading.
+Pagination
+Map page size, cursor or offset only to the 
+server contract actually implemented.
+Do not assume pagination style from a 
+table visual.
+Observability
+Attach safe correlation metadata only 
+when a backend header/field convention 
+is documented.
+Avoid inventing trace header names or 
+leaking secrets.
+6.4 Component and page ownership
+
+Pages own composition and user workflow; feature hooks own data fetching and mutation orchestration; shared 
+components own display and accessibility behaviour.
+
+Keep route editor validation in a dedicated schema module only after the API Management DTO and validation 
+constraints are approved.
+
+Keep analytics chart transformations separate from API response DTOs; document units and aggregation 
+boundaries alongside each metric.
+
+Use one typed service-status model for the three configured modules, but derive status from observed responses 
+rather than static constants.
+
+
+============================== PAGE 20 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  20
+7. Frontend-to-Backend Contract Alignment
+The frontend page catalogue intentionally outpaces the minimal verified backend code surface only as a visual 
+proposal. Each page remains blocked from live integration until the corresponding API and data contract is present.
+Frontend page
+Backend module alignment
+Contract required before live 
+wiring
+Current evidence status
+Sign in
+Backend authentication boundary 
+across the services
+Login endpoint, auth scheme, 
+token/session lifecycle, 
+logout/refresh policy, CORS
+Not established
+Overview
+Gateway + API Management + 
+Analytics
+Summary aggregation, health 
+response, metric definitions, 
+service availability semantics
+Not established
+Route registry
+API Management / Smart Gateway
+Route list/search DTO, sort/filter 
+parameters, route state enum, 
+pagination
+Not established
+Route details
+API Management
+Route read DTO, route identifier 
+format, version/concurrency fields
+Not established
+Create/edit route
+API Management
+Create/update DTO, validation 
+errors, conflict semantics, 
+allowed-method representation
+Not established
+Analytics overview
+Analytics
+Aggregation endpoints, timestamp 
+units/timezone, metric definitions, 
+retention
+Not established
+Usage explorer
+Analytics
+Event record schema, filter 
+grammar, pagination and access 
+constraints
+Not established
+Request details
+Analytics
+Record detail schema, redaction 
+contract, retention, correlation 
+identifiers
+Not established
+Services
+All three modules
+Health handler, response body, 
+timeout and degraded/unavailable 
+semantics
+Matcher exists; handler not 
+verified
+7.1 Backend rules that shape the UI
+
+Each reviewed service security chain permits /health and applies authenticated() to any other request. The 
+frontend must not treat /health as proof of a health response body.
+
+API Management excludes DataSourceAutoConfiguration in its bootstrap class in the audited source snapshot; 
+database-backed screen assumptions need explicit runtime persistence verification.
+
+Analytics excludes MongoAutoConfiguration in its bootstrap class in the audited source snapshot; do not display 
+analytics as live until persistence and query wiring are verified.
+
+Kafka dependencies are declared, but topic names, event producers/consumers, message schemas and delivery 
+semantics are not confirmed by the reviewed files.
+
+Redis is declared for Smart Gateway; cache use, TTL, invalidation and rate-limiting semantics are not established 
+in the inspected source.
+
+
+============================== PAGE 21 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  21
+8. Design Decisions & Non-Claims
+Decision
+Chosen design approach
+Why
+Single workspace
+One AppShell with four top-level areas.
+Keeps three backend modules coherent 
+without inventing separate apps.
+Route-first navigation
+API Routes is a primary module.
+The Smart Gateway and API 
+Management names establish the 
+routing/control-plane focus.
+Separate analytics workspace
+Analytics has its own overview, explorer 
+and record detail views.
+Reflects the distinct analytics service 
+while deferring event schema decisions.
+Health as an explicit state
+Show Not checked until a health 
+response is actually observed.
+Avoids inferring runtime health from a 
+security matcher or port number.
+Read-only first detail screen
+Route details are read-only until write 
+APIs are confirmed.
+Prevents an attractive mockup from 
+implying persistence functionality.
+No role-specific menu
+Navigation is not hard-coded to assumed 
+admin roles.
+Role names/claims are not established in 
+reviewed config.
+8.1 Features intentionally not represented as current functionality
+
+Tenant/organization creation and isolation
+
+User directory, invitation and role assignment
+
+Rate limiting algorithms, quotas and plan policies
+
+Subscription and billing operations
+
+API key creation, rotation or revocation
+
+Developer portal, public API catalogue and self-service onboarding
+
+Webhook configuration or event-topic administration
+
+Live request replay and payload inspection
+
+Audit-log retention and export controls
+IMPORTANT  These features may become valid future scope if the repository adds supporting models, controllers, DTOs 
+and tests. They are not included in this design as implemented or committed functionality.
+
+
+============================== PAGE 22 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  22
+9. Frontend Implementation Acceptance Checklist
+9.1 Visual acceptance
+
+All designed pages use the same AppShell, page header, typography scale and spacing system.
+
+Light surfaces maintain sufficient contrast and visual hierarchy.
+
+Every screen shows a clear page purpose and a visible primary task.
+
+Tables remain readable at desktop and mobile widths.
+
+Sample values are replaced by live data or explicit unavailable states before release.
+
+Empty, loading, failure, denied and stale states are designed and tested.
+9.2 Functional acceptance
+
+React + TypeScript project builds with strict type checks enabled once the frontend package setup is selected.
+
+Protected screens are only rendered after the backend-defined authentication lifecycle is integrated.
+
+No frontend-only role check is treated as an authorization boundary.
+
+Route mutations are disabled until API Management create/update contracts are verified.
+
+Analytics filters and details map to stable event/query DTOs.
+
+Health badges are derived from real, documented health responses.
+
+All server errors are mapped to safe user-facing messages without leaking stack traces.
+9.3 Quality and accessibility acceptance
+
+Keyboard-only navigation is possible on every page.
+
+Inputs have labels and field-level errors.
+
+Charts have textual summaries and data alternatives.
+
+Status uses text as well as colour.
+
+Sensitive request headers/payloads are not exposed by default.
+
+Page tests cover loading, empty, error and success conditions.
+
+End-to-end tests cover sign-in, route read, route edit (when API exists), analytics filters and service health.
+
+
+============================== PAGE 23 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  23
+Appendix A. Screen Inventory & Build Priority
+Priority
+Screen
+Required backend evidence
+Implementation gate
+P0
+Sign-in
+Authentication endpoint and 
+token/session contract.
+No live submission until 
+contract is approved.
+P0
+App shell / navigation
+Frontend route guard and 
+session-state rules.
+May be built as shell with 
+mock session only.
+P1
+Services
+Health handler and response 
+contract.
+Show configured service 
+identity/port; status remains 
+Not checked.
+P1
+API Route Registry
+Route list/search API and DTO.
+Visual table can be built with 
+local mock data only.
+P1
+Route Details
+Route read DTO.
+Read-only mock until 
+endpoint verified.
+P1
+Create/Edit Route
+Write DTO, validation and 
+conflict behaviour.
+Keep submit disabled / mock-
+only until API ready.
+P2
+Analytics Overview
+Metric definitions and 
+aggregation endpoints.
+Display sample data only in 
+design preview.
+P2
+Usage Explorer
+Event schema and paged 
+query API.
+Display sample rows only in 
+design preview.
+P2
+Request Details
+Detail DTO, retention and 
+redaction rules.
+Read-only mock; no raw 
+payload display.
+Appendix B. Exact Repository Facts Used for This Design
+Repository fact
+Frontend design implication
+Selected code path is SpringBoot Project/code/gatekeeper.
+Scope is limited to this folder; sibling SpringBoot Project 2/03/04 
+are not used.
+Three Maven modules: smart-gateway-service, api-
+management-service, analytics-service.
+One consolidated control-plane UI with Gateway, API 
+Management and Analytics sections.
+Java 21 and Spring Boot parent 4.1.1 declared in the audited 
+POMs.
+Frontend visual design does not alter backend runtime 
+assumptions.
+Configured ports: 8080, 8081 and 8082 respectively.
+Service identity page can show the configured port labels.
+SecurityConfig permits /health and requires authentication for 
+all other requests in the reviewed snapshot.
+Protected UI must follow the eventual backend auth contract; 
+health status must be fetched, not inferred.
+API Management bootstrap excludes 
+DataSourceAutoConfiguration.
+Do not assume that the datasource is wired or that a working 
+route database is available.
+Analytics bootstrap excludes MongoAutoConfiguration.
+Do not assume that an analytics query store is operational.
+Redis is declared for Smart Gateway; Kafka is declared in all 
+three POMs.
+Do not infer cache, rate-limit or event schemas solely from 
+dependencies.
+React + TypeScript selected by project brief, but no frontend 
+app was visible in reviewed folder snapshot.
+This document defines a new frontend design proposal.
+
+
+============================== PAGE 24 ==============================
+GATEKEEPER  /  FRONTEND SCREEN DESIGN SPECIFICATION
+Repository-grounded UI proposal  •  React + TypeScript  •  24
+Appendix C. Source register & review boundary
+Repository: https://github.com/adityatandon15/Spring-Framework-Full-Course
+Selected folder: https://github.com/adityatandon15/Spring-Framework-Full-Course/tree/main/SpringBoot%20Project
+Selected code path: SpringBoot Project/code/gatekeeper
+Service directories: code/gatekeeper/smart-gateway-service; code/gatekeeper/api-management-service; 
+code/gatekeeper/analytics-service
+The design uses the repository audit document created for the preceding task as its source register. That audit was 
+pinned to commit 26a53a73e6d205e2fd49bd71bdcdc5c9200d52bf (16 September 2026). Later changes to the selected 
+folder were not verified in the audited source set. The exact frontend data contracts must be refreshed against the 
+current branch before implementation.
+Source file group
+What it supports in this design
+What it does not prove
+smart-gateway-service/pom.xml
+Gateway module identity and declared 
+dependencies.
+Route list API, route write API, 
+forwarding rules, rate-limit behaviour or 
+Redis runtime use.
+smart-gateway-service/.../
+application.properties
+Application name and configured port 
+8080.
+A reachable production URL or a live 
+health response.
+smart-gateway-service/.../
+SecurityConfig.java
+The reviewed request matcher allows 
+/health and requires authentication for 
+other requests.
+JWT format, login endpoint, roles, claims 
+or token storage strategy.
+api-management-service/pom.xml
+Management module identity and 
+declared dependencies.
+A fully implemented control plane or 
+available route CRUD endpoints.
+api-management-service/.../
+ApiManagementServiceApplication.java
+Bootstrap class and DataSource auto-
+configuration exclusion.
+Working relational persistence or route 
+data schema.
+analytics-service/pom.xml
+Analytics module identity and declared 
+dependencies.
+Event topics, producer/consumer flow, 
+metric catalogue or analytics query API.
+analytics-service/.../
+AnalyticsServiceApplication.java
+Bootstrap class and Mongo auto-
+configuration exclusion.
+Working Mongo persistence or stored 
+request-event schema.
+All three SecurityConfig.java files
+Same basic authenticated-request 
+matcher in the reviewed snapshot.
+Role-based frontend navigation or user 
+administration.
+FINAL DESIGN POSITION  This document provides a complete, visually consistent proposed page set for Gatekeeper: 
+sign-in, overview, route registry, route detail, route editor, analytics overview, usage explorer, request detail and services. 
+The screen concepts follow the three-service project identity while marking all unverified fields and data flows as pending 
+contract confirmation.
+

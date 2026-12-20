@@ -1,0 +1,110 @@
+{
+  "01-sign-in": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 8.316,
+    "differingPixelPercentOver24": 6.82
+  },
+  "02-overview": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 6.03,
+    "differingPixelPercentOver24": 4.41
+  },
+  "03-route-registry": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 4.448,
+    "differingPixelPercentOver24": 3.5
+  },
+  "04-route-details": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 5.462,
+    "differingPixelPercentOver24": 3.58
+  },
+  "05-route-form": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 5.461,
+    "differingPixelPercentOver24": 4.31
+  },
+  "06-analytics-overview": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 6.842,
+    "differingPixelPercentOver24": 4.36
+  },
+  "07-usage-explorer": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 4.754,
+    "differingPixelPercentOver24": 3.63
+  },
+  "08-request-details": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 5.734,
+    "differingPixelPercentOver24": 3.87
+  },
+  "09-services": {
+    "referenceSize": [
+      1600,
+      1000
+    ],
+    "actualSize": [
+      1600,
+      1000
+    ],
+    "meanAbsoluteDelta": 5.674,
+    "differingPixelPercentOver24": 4.4
+  }
+}

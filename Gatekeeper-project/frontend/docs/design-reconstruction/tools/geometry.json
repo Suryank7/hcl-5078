@@ -1,0 +1,335 @@
+{
+  "01-sign-in": {
+    ".sign-in-brand": {
+      "x": 35,
+      "y": 35,
+      "w": 735,
+      "h": 930,
+      "font": "15px"
+    },
+    ".sign-in-card": {
+      "x": 865,
+      "y": 171,
+      "w": 640,
+      "h": 659,
+      "font": "15px"
+    },
+    ".sign-in-card__title": {
+      "x": 930,
+      "y": 274,
+      "w": 510,
+      "h": 38,
+      "font": "32px"
+    },
+    ".sign-in-card form": {
+      "x": 930,
+      "y": 390,
+      "w": 510,
+      "h": 298,
+      "font": "15px"
+    }
+  },
+  "02-overview": {
+    ".page-header": {
+      "x": 300,
+      "y": 126,
+      "w": 1250,
+      "h": 102,
+      "font": "15px"
+    },
+    ".metric-card": {
+      "x": 300,
+      "y": 248,
+      "w": 298,
+      "h": 188,
+      "font": "15px"
+    },
+    ".grid-overview": {
+      "x": 300,
+      "y": 464,
+      "w": 1250,
+      "h": 384,
+      "font": "15px"
+    },
+    ".overview-activity": {
+      "x": 300,
+      "y": 464,
+      "w": 734,
+      "h": 384,
+      "font": "15px"
+    },
+    ".overview-components": {
+      "x": 1054,
+      "y": 464,
+      "w": 496,
+      "h": 384,
+      "font": "15px"
+    }
+  },
+  "03-route-registry": {
+    ".page-header": {
+      "x": 300,
+      "y": 126,
+      "w": 1250,
+      "h": 102,
+      "font": "15px"
+    },
+    ".filter-strip": {
+      "x": 300,
+      "y": 248,
+      "w": 1250,
+      "h": 84,
+      "font": "15px"
+    },
+    ".registry-card": {
+      "x": 300,
+      "y": 358,
+      "w": 1250,
+      "h": 520,
+      "font": "15px"
+    },
+    ".registry-card .data-table thead": {
+      "x": 331,
+      "y": 387,
+      "w": 1188,
+      "h": 43,
+      "font": "14px"
+    },
+    ".registry-card .data-table tbody tr": {
+      "x": 331,
+      "y": 431,
+      "w": 1188,
+      "h": 79,
+      "font": "14px"
+    }
+  },
+  "04-route-details": {
+    ".page-header": {
+      "x": 300,
+      "y": 126,
+      "w": 1250,
+      "h": 102,
+      "font": "15px"
+    },
+    ".identity-card": {
+      "x": 300,
+      "y": 248,
+      "w": 1250,
+      "h": 118,
+      "font": "15px"
+    },
+    ".tabs": {
+      "x": 300,
+      "y": 392,
+      "w": 1250,
+      "h": 62,
+      "font": "15px"
+    },
+    ".grid-details": {
+      "x": 300,
+      "y": 480,
+      "w": 1250,
+      "h": 728,
+      "font": "15px"
+    }
+  },
+  "05-route-form": {
+    ".page-header": {
+      "x": 300,
+      "y": 126,
+      "w": 1250,
+      "h": 102,
+      "font": "15px"
+    },
+    ".route-form-layout": {
+      "x": 300,
+      "y": 248,
+      "w": 1250,
+      "h": 885,
+      "font": "15px"
+    },
+    ".route-form-layout > *:first-child": {
+      "x": 300,
+      "y": 248,
+      "w": 851,
+      "h": 885,
+      "font": "15px"
+    },
+    ".route-form-layout > *:last-child": {
+      "x": 1175,
+      "y": 248,
+      "w": 375,
+      "h": 626,
+      "font": "15px"
+    },
+    ".before-saving-actions": {
+      "x": 1206,
+      "y": 779,
+      "w": 313,
+      "h": 52,
+      "font": "15px"
+    }
+  },
+  "06-analytics-overview": {
+    ".page-header": {
+      "x": 300,
+      "y": 126,
+      "w": 1250,
+      "h": 102,
+      "font": "15px"
+    },
+    ".analytics-filters": {
+      "x": 300,
+      "y": 248,
+      "w": 1250,
+      "h": 69,
+      "font": "15px"
+    },
+    ".metric-grid": {
+      "x": 300,
+      "y": 344,
+      "w": 1250,
+      "h": 173,
+      "font": "15px"
+    },
+    ".metric-card": {
+      "x": 300,
+      "y": 344,
+      "w": 298,
+      "h": 173,
+      "font": "15px"
+    },
+    ".grid-analytics": {
+      "x": 300,
+      "y": 545,
+      "w": 1250,
+      "h": 328,
+      "font": "15px"
+    },
+    ".chart-card": {
+      "x": 300,
+      "y": 545,
+      "w": 759,
+      "h": 328,
+      "font": "15px"
+    }
+  },
+  "07-usage-explorer": {
+    ".page-header": {
+      "x": 300,
+      "y": 126,
+      "w": 1250,
+      "h": 102,
+      "font": "15px"
+    },
+    ".usage-filter-card": {
+      "x": 300,
+      "y": 248,
+      "w": 1250,
+      "h": 117,
+      "font": "15px"
+    },
+    ".usage-filter-grid .form-field": {
+      "x": 330,
+      "y": 293,
+      "w": 225,
+      "h": 56,
+      "font": "15px"
+    },
+    ".usage-table-card": {
+      "x": 300,
+      "y": 391,
+      "w": 1250,
+      "h": 487,
+      "font": "15px"
+    },
+    ".usage-table-card .data-table tbody tr": {
+      "x": 331,
+      "y": 510,
+      "w": 1188,
+      "h": 66,
+      "font": "14px"
+    }
+  },
+  "08-request-details": {
+    ".page-header": {
+      "x": 300,
+      "y": 126,
+      "w": 1250,
+      "h": 106,
+      "font": "15px"
+    },
+    ".identity-card--request": {
+      "x": 300,
+      "y": 252,
+      "w": 1250,
+      "h": 114,
+      "font": "15px"
+    },
+    ".grid-request": {
+      "x": 300,
+      "y": 392,
+      "w": 1250,
+      "h": 502,
+      "font": "15px"
+    },
+    ".request-summary-card": {
+      "x": 300,
+      "y": 392,
+      "w": 734,
+      "h": 502,
+      "font": "15px"
+    },
+    ".diagnostic-card": {
+      "x": 1054,
+      "y": 392,
+      "w": 496,
+      "h": 502,
+      "font": "15px"
+    },
+    ".definition-row": {
+      "x": 329,
+      "y": 446,
+      "w": 676,
+      "h": 41,
+      "font": "15px"
+    }
+  },
+  "09-services": {
+    ".page-header": {
+      "x": 300,
+      "y": 126,
+      "w": 1250,
+      "h": 106,
+      "font": "15px"
+    },
+    ".service-card": {
+      "x": 300,
+      "y": 252,
+      "w": 1250,
+      "h": 166,
+      "font": "15px"
+    },
+    ".service-card__main": {
+      "x": 331,
+      "y": 271,
+      "w": 1186,
+      "h": 72,
+      "font": "15px"
+    },
+    ".service-card__details": {
+      "x": 331,
+      "y": 353,
+      "w": 1186,
+      "h": 41,
+      "font": "15px"
+    },
+    ".services-callout": {
+      "x": 300,
+      "y": 834,
+      "w": 1250,
+      "h": 63,
+      "font": "14px"
+    }
+  }
+}

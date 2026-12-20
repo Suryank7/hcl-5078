@@ -1,0 +1,16 @@
+.git
+.gitignore
+.idea
+.freebuff
+**/node_modules
+**/dist
+!frontend/dist
+**/target
+**/*.log
+**/hs_err_pid*.log
+**/replay_pid*.log
+deployment/.env
+deployment/.env.*
+deployment/backups
+frontend/docs
+frontend/e2e

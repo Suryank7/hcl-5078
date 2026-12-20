@@ -66,9 +66,16 @@ public class RouteService {
             throw new ApiException(HttpStatus.CONFLICT, "Route ID already exists for this organization");
         }
 
+        long nextVersion = versionRepository
+                .findAllByOrganizationIdAndRouteIdOrderByVersionNumberDesc(organization.getId(), request.getRouteId())
+                .stream()
+                .findFirst()
+                .map(RouteConfigurationVersion::getVersionNumber)
+                .orElse(0L) + 1L;
+
         ApiRoute route = new ApiRoute();
         route.setOrganization(organization);
-        route.setConfigurationVersion(1L);
+        route.setConfigurationVersion(nextVersion);
         route.setCreatedAt(LocalDateTime.now());
         apply(route, request);
         apiRouteRepository.save(route);
@@ -77,7 +84,7 @@ public class RouteService {
 
         auditService.record(organization, "CREATE_ROUTE",
                 "API_ROUTE", route.getRouteId(), startedAt,
-                "Route configuration version 1 created");
+                "Route configuration version " + nextVersion + " created");
 
         configurationEventService.publish("CREATED", organization.getId(),
                 route.getRouteId(), route.getConfigurationVersion());

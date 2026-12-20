@@ -1,0 +1,59 @@
+{
+  "executedAt": "2026-12-20T15:08:13.525Z",
+  "baseUrl": "http://localhost:5173",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "results": [
+    {
+      "name": "Unauthenticated protected route redirects to sign-in",
+      "status": "passed"
+    },
+    {
+      "name": "Tenant login through in-memory auth contract",
+      "status": "passed"
+    },
+    {
+      "name": "Sidebar navigation and route registry filters",
+      "status": "passed"
+    },
+    {
+      "name": "Create route and persist via management API",
+      "status": "passed"
+    },
+    {
+      "name": "Edit route and inspect detail tabs",
+      "status": "passed"
+    },
+    {
+      "name": "Analytics filters update tenant queries",
+      "status": "passed"
+    },
+    {
+      "name": "Usage explorer filters, pair of pages, row navigation and request details",
+      "status": "passed"
+    },
+    {
+      "name": "Usage explorer empty state",
+      "status": "passed"
+    },
+    {
+      "name": "Request details 404 error state",
+      "status": "passed"
+    },
+    {
+      "name": "Services health refresh and details",
+      "status": "passed"
+    },
+    {
+      "name": "Mobile drawer navigation works",
+      "status": "passed"
+    },
+    {
+      "name": "Logout clears session and protects routes",
+      "status": "passed"
+    }
+  ],
+  "failures": [],
+  "requestCount": 55
+}
