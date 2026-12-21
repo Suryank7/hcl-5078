@@ -377,3 +377,19 @@ The script reads `http://127.0.0.1:18081` (auth), `18082` (catalog), `18083` (in
 Then sign in at http://localhost:5173 as `admin / Admin@12345`, create a warehouse and a
 product, receive stock, and create an order for more than the available quantity to see
 the 409 conflict and the REJECTED order.
+
+## December 2026 remediation updates
+
+- Frontend branding changed from Invento to Nexus in `index.html`, `Layout.tsx`,
+  `LoginPage.tsx` and `ui.tsx`.
+- Added standalone pages and routes: `/insights/forecast`, `/insights/allocation`,
+  `/reservations/expiry`, `/insights/anomalies`, `/reservations/:reservationId`.
+- Added an Inventory Anomalies control that calls the existing PATCH endpoint for
+  anomaly review status and refetches the counts.
+- Added backend demo demand history and anomaly review tables with Flyway migrations
+  `V3__demand_history.sql` and `V4__anomaly_review.sql`.
+- WAPE endpoint returns 4.40% from 16 demo observations; anomaly review counts return
+  1 open, 1 under review, 1 resolved.
+- Added Playwright functional tests (8 passing) and visual regression baselines.
+- Verified: `npm run typecheck`, `npm run build`, frontend Docker image rebuild and
+  container restart, and the anomaly status update end to end in the browser.

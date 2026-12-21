@@ -71,7 +71,7 @@ export function LoginPage() {
               IN
             </span>
             <div>
-              <p className="text-[14px] font-semibold leading-tight text-white">Invento</p>
+                             <p className="text-[14px] font-semibold leading-tight text-white">Nexus</p>
               <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-ink-400">
                 Enterprise inventory &amp; orders
               </p>
@@ -111,7 +111,7 @@ export function LoginPage() {
 
         <div className="relative flex items-center justify-between border-t border-ink-800 pt-4">
           <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-500">
-            © {new Date().getFullYear()} Invento
+                         © {new Date().getFullYear()} Nexus
           </p>
           <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-500">
             app.enterprise-inventory.local
@@ -125,7 +125,7 @@ export function LoginPage() {
             <span className="grid h-7 w-7 place-items-center rounded-[3px] bg-ink-900 font-mono text-[10px] font-bold text-brand-300">
               IN
             </span>
-            <span className="text-[13px] font-semibold text-ink-900">Invento</span>
+                         <span className="text-[13px] font-semibold text-ink-900">Nexus</span>
           </div>
 
           <div className="rounded-[4px] border border-ink-200 bg-white">

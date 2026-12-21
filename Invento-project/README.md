@@ -184,3 +184,16 @@ idempotent through the `Idempotency-Key` header and a database unique constraint
 Still open: alert delivery channel, instant access-token revocation (logout revokes the
 refresh token only), email/SMS channels, end-to-end browser tests and log collection.
 Details are in `docs/final-report.md` and `docs/production.md`.
+
+## December 2026 updates
+
+- Frontend branding changed from Invento to Nexus.
+- Added standalone pages for demand forecasting, warehouse allocation, reservation expiry,
+  inventory anomalies and reservation detail, plus matching routes.
+- Added a control on the Inventory Anomalies page to update an anomaly review status through
+  the existing PATCH endpoint and refetch the counts.
+- Added real (demo-labelled) WAPE and anomaly review count endpoints backed by Flyway
+  migrations `V3__demand_history.sql` and `V4__anomaly_review.sql`.
+- Added Playwright functional tests (8 passing) and visual regression baselines.
+- Verified: `npm run typecheck`, `npm run build`, frontend Docker image rebuild and
+  container restart, and the anomaly status update end to end in the browser.

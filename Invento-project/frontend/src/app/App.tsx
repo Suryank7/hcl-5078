@@ -16,6 +16,11 @@ import { ReceiptsPage, AdjustmentsPage } from '../pages/inventory/StockOperation
 import { MovementsPage } from '../pages/inventory/MovementsPage'
 import { LowStockPage } from '../pages/inventory/LowStockPage'
 import { ReservationsPage } from '../pages/inventory/ReservationsPage'
+import { ReservationDetailPage } from '../pages/inventory/ReservationDetailPage'
+import { DemandForecastingPage } from '../pages/insights/DemandForecastingPage'
+import { WarehouseAllocationPage } from '../pages/insights/WarehouseAllocationPage'
+import { ReservationExpiryPage } from '../pages/insights/ReservationExpiryPage'
+import { InventoryAnomaliesPage } from '../pages/insights/InventoryAnomaliesPage'
 import { OrdersPage } from '../pages/orders/OrdersPage'
 import { CreateOrderPage } from '../pages/orders/CreateOrderPage'
 import { OrderDetailPage } from '../pages/orders/OrderDetailPage'
@@ -68,6 +73,12 @@ export default function App() {
         <Route path="/inventory/movements" element={<MovementsPage />} />
         <Route path="/inventory/low-stock" element={<LowStockPage />} />
         <Route path="/reservations" element={<ReservationsPage />} />
+        <Route path="/reservations/expiry" element={
+          <ProtectedRoute roles={['ADMIN', 'INVENTORY_MANAGER']}>
+            <ReservationExpiryPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/reservations/:reservationId" element={<ReservationDetailPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/orders/history" element={<OrderHistoryPage />} />
         <Route
@@ -98,6 +109,30 @@ export default function App() {
         />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/insights" element={<InsightsPage />} />
+        <Route
+          path="/insights/forecast"
+          element={
+            <ProtectedRoute roles={['ADMIN', 'INVENTORY_MANAGER']}>
+              <DemandForecastingPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/insights/allocation"
+          element={
+            <ProtectedRoute roles={['ADMIN', 'ORDER_MANAGER']}>
+              <WarehouseAllocationPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/insights/anomalies"
+          element={
+            <ProtectedRoute roles={['ADMIN', 'INVENTORY_MANAGER']}>
+              <InventoryAnomaliesPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/profile" element={<ProfilePage />} />
         <Route
           path="*"

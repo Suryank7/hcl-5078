@@ -145,6 +145,8 @@ const registerLabels: { match: RegExp; label: string }[] = [
   { match: /^\/inventory\/low-stock$/, label: 'Operations · Low-stock alerts' },
   { match: /^\/inventory\/[^/]+$/, label: 'Operations · Inventory detail' },
   { match: /^\/reservations$/, label: 'Operations · Reservations register' },
+  { match: /^\/reservations\/expiry$/, label: 'Operations · Reservation expiry' },
+  { match: /^\/reservations\/[^/]+$/, label: 'Operations · Reservation detail' },
   { match: /^\/orders$/, label: 'Orders · Orders register' },
   { match: /^\/orders\/new$/, label: 'Orders · Create order' },
   { match: /^\/orders\/history$/, label: 'Orders · Order history register' },
@@ -152,6 +154,9 @@ const registerLabels: { match: RegExp; label: string }[] = [
   { match: /^\/notifications$/, label: 'Engagement · Notifications register' },
   { match: /^\/reports$/, label: 'Engagement · Reports & analytics' },
   { match: /^\/insights$/, label: 'Engagement · Insights' },
+  { match: /^\/insights\/forecast$/, label: 'Engagement · Demand forecasting' },
+  { match: /^\/insights\/allocation$/, label: 'Engagement · Warehouse allocation' },
+  { match: /^\/insights\/anomalies$/, label: 'Engagement · Inventory anomalies' },
   { match: /^\/users$/, label: 'Admin · Users register' },
   { match: /^\/admin\/roles$/, label: 'Admin · Roles & permissions register' },
   { match: /^\/profile$/, label: 'Admin · Settings' },
@@ -172,7 +177,7 @@ export function PageHeader({
 }) {
   const location = useLocation()
   const eyebrow =
-    registerLabels.find((entry) => entry.match.test(location.pathname))?.label ?? 'Invento console'
+    registerLabels.find((entry) => entry.match.test(location.pathname))?.label ?? 'Nexus console'
 
   return (
     <div className="mb-5 border-b border-ink-200 pb-4">

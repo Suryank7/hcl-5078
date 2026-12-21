@@ -11,6 +11,10 @@ import com.example.inventory.stock.enums.ReservationStatus;
 import com.example.inventory.stock.repository.InventoryBalanceRepository;
 import com.example.inventory.stock.repository.StockMovementRepository;
 import com.example.inventory.stock.repository.StockReservationRepository;
+import com.example.inventory.stock.repository.DemandHistoryRepository;
+import com.example.inventory.stock.repository.AnomalyReviewRepository;
+import com.example.inventory.stock.entity.DemandHistory;
+import com.example.inventory.stock.entity.AnomalyReview;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,17 +48,23 @@ public class InsightService {
     private final StockMovementRepository movementRepository;
     private final InventoryBalanceRepository balanceRepository;
     private final StockReservationRepository reservationRepository;
+    private final DemandHistoryRepository demandHistoryRepository;
+    private final AnomalyReviewRepository anomalyReviewRepository;
     private final int largeAdjustmentThreshold;
     private final double issueSigma;
 
     public InsightService(StockMovementRepository movementRepository,
                           InventoryBalanceRepository balanceRepository,
                           StockReservationRepository reservationRepository,
+                          DemandHistoryRepository demandHistoryRepository,
+                          AnomalyReviewRepository anomalyReviewRepository,
                           @Value("${app.insights.large-adjustment-threshold:20}") int largeAdjustmentThreshold,
                           @Value("${app.insights.issue-sigma:2.0}") double issueSigma) {
         this.movementRepository = movementRepository;
         this.balanceRepository = balanceRepository;
         this.reservationRepository = reservationRepository;
+        this.demandHistoryRepository = demandHistoryRepository;
+        this.anomalyReviewRepository = anomalyReviewRepository;
         this.largeAdjustmentThreshold = largeAdjustmentThreshold;
         this.issueSigma = issueSigma;
     }
@@ -210,6 +220,60 @@ public class InsightService {
         alerts.sort(Comparator.comparingInt((InsightDto.Alert alert) -> severityRank(alert.severity()))
                 .thenComparing(InsightDto.Alert::detectedAt, Comparator.reverseOrder()));
         return new InsightDto.AnomalyResponse(now, alerts.size(), alerts);
+    }
+
+    @Transactional(readOnly = true)
+    public InsightDto.WapeResponse wape() {
+        List<DemandHistory> rows = demandHistoryRepository.findAllByOrderByProductIdAscPeriodStartAsc();
+        List<InsightDto.WapeObservation> series = new ArrayList<>();
+        long totalActual = 0;
+        long totalAbsDiff = 0;
+        int observations = 0;
+        for (DemandHistory row : rows) {
+            series.add(new InsightDto.WapeObservation(row.getProductId(), row.getPeriodStart(),
+                    row.getActualQty(), row.getForecastQty()));
+            totalActual += row.getActualQty();
+            totalAbsDiff += Math.abs(row.getActualQty() - row.getForecastQty());
+            observations++;
+        }
+        BigDecimal wape = totalActual == 0 ? null
+                : BigDecimal.valueOf(totalAbsDiff * 100.0 / totalActual).setScale(2, RoundingMode.HALF_UP);
+        String period = rows.isEmpty() ? "n/a"
+                : rows.get(0).getPeriodStart() + " to " + rows.get(rows.size() - 1).getPeriodStart();
+        return new InsightDto.WapeResponse(period, observations, wape,
+                "WAPE = sum(|actual - forecast|) / sum(actual) x 100", true, series);
+    }
+
+    @Transactional(readOnly = true)
+    public InsightDto.AnomalyReviewResponse anomalyReviews() {
+        List<AnomalyReview> rows = anomalyReviewRepository.findAllByOrderByCreatedAtDesc();
+        List<InsightDto.AnomalyReviewItem> items = new ArrayList<>();
+        for (AnomalyReview row : rows) {
+            items.add(new InsightDto.AnomalyReviewItem(row.getId(), row.getAnomalyKey(), row.getProductId(),
+                    row.getWarehouseId(), row.getAnomalyType(), row.getSeverity(), row.getStatus(),
+                    row.getDescription(), row.getCreatedAt(), row.getUpdatedAt(), row.getReviewer(),
+                    row.getResolutionNote(), row.isDemo()));
+        }
+        return new InsightDto.AnomalyReviewResponse(
+                rows.size(),
+                anomalyReviewRepository.countByStatus("OPEN"),
+                anomalyReviewRepository.countByStatus("UNDER_REVIEW"),
+                anomalyReviewRepository.countByStatus("RESOLVED"),
+                items, true);
+    }
+
+    @Transactional
+    public InsightDto.AnomalyReviewItem updateAnomalyReview(String id, InsightDto.AnomalyReviewUpdate update) {
+        AnomalyReview row = anomalyReviewRepository.findById(id).orElseThrow();
+        if (update.status() != null) row.setStatus(update.status());
+        if (update.reviewer() != null) row.setReviewer(update.reviewer());
+        if (update.resolutionNote() != null) row.setResolutionNote(update.resolutionNote());
+        row.setUpdatedAt(Instant.now());
+        anomalyReviewRepository.save(row);
+        return new InsightDto.AnomalyReviewItem(row.getId(), row.getAnomalyKey(), row.getProductId(),
+                row.getWarehouseId(), row.getAnomalyType(), row.getSeverity(), row.getStatus(),
+                row.getDescription(), row.getCreatedAt(), row.getUpdatedAt(), row.getReviewer(),
+                row.getResolutionNote(), row.isDemo());
     }
 
     private Map<String, Map<LocalDate, Integer>> loadDailyIssues(Instant from) {

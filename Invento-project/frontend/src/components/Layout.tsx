@@ -63,6 +63,15 @@ const navigation: { section: string; items: NavItem[] }[] = [
     ],
   },
   {
+    section: 'Insights',
+    items: [
+      { to: '/insights/forecast', label: 'Demand forecasting', roles: ['ADMIN', 'INVENTORY_MANAGER'] },
+      { to: '/insights/allocation', label: 'Warehouse allocation', roles: ['ADMIN', 'ORDER_MANAGER'] },
+      { to: '/reservations/expiry', label: 'Reservation expiry', roles: ['ADMIN', 'INVENTORY_MANAGER'] },
+      { to: '/insights/anomalies', label: 'Inventory anomalies', roles: ['ADMIN', 'INVENTORY_MANAGER'] },
+    ],
+  },
+  {
     section: 'Admin',
     items: [
       { to: '/users', label: 'Users', roles: ['ADMIN'] },
@@ -161,7 +170,7 @@ export function Layout() {
               IN
             </span>
             <div>
-              <p className="text-[13px] font-semibold leading-tight text-white">Invento</p>
+              <p className="text-[13px] font-semibold leading-tight text-white">Nexus</p>
               <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-ink-400">
                 Enterprise inventory
               </p>
@@ -243,7 +252,7 @@ export function Layout() {
         </main>
         <footer className="border-t border-ink-200 bg-white px-4 py-2.5">
           <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-ink-400">
-            Invento · Enterprise inventory &amp; order management · Baseline application
+            Nexus · Enterprise inventory &amp; order management · Baseline application
           </p>
         </footer>
       </div>

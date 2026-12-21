@@ -82,7 +82,11 @@ export function ReservationsPage() {
           <tbody className="divide-y divide-ink-100">
             {reservations.data.content.map((reservation) => (
               <tr key={reservation.reservationId}>
-                <Td className="font-mono text-xs">{shortId(reservation.reservationId)}</Td>
+                <Td className="font-mono text-xs">
+                  <Link to={`/reservations/${reservation.reservationId}`} className="text-brand-600 hover:underline">
+                    {shortId(reservation.reservationId)}
+                  </Link>
+                </Td>
                 <Td>{reservation.orderId}</Td>
                 <Td>
                   <Badge tone={tones[reservation.status] ?? 'slate'}>{reservation.status}</Badge>

@@ -34,4 +34,24 @@ public final class InsightDto {
 
     public record AnomalyResponse(Instant generatedAt, int total, List<Alert> alerts) {
     }
+
+    public record WapeResponse(String evaluationPeriod, int observations, BigDecimal wape,
+                               String method, boolean demo, List<WapeObservation> series) {
+    }
+
+    public record WapeObservation(String productId, LocalDate periodStart, int actualQty, int forecastQty) {
+    }
+
+    public record AnomalyReviewResponse(long total, long open, long underReview, long resolved,
+                                        List<AnomalyReviewItem> items, boolean demo) {
+    }
+
+    public record AnomalyReviewItem(String id, String anomalyKey, String productId, String warehouseId,
+                                    String anomalyType, String severity, String status, String description,
+                                    Instant createdAt, Instant updatedAt, String reviewer,
+                                    String resolutionNote, boolean demo) {
+    }
+
+    public record AnomalyReviewUpdate(String status, String reviewer, String resolutionNote) {
+    }
 }
