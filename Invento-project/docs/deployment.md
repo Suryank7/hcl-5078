@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Docker Desktop (Compose v2) for the container path, or Java 21, Maven 3.9, Node 22 and
+Docker Desktop (Compose v2) for the container path, or Java 27, Maven 3.9, Node 22 and
 MySQL 8 for the local path. Kafka 3.9 (`apache/kafka`) for the notification flow.
 
 ## Container deployment

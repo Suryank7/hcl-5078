@@ -1,8 +1,8 @@
 package com.example.inventory.order.event;
 
 import com.example.inventory.order.service.OrderService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -33,13 +33,13 @@ public class InventoryEventConsumer {
     public void onInventoryEvent(String message) {
         try {
             JsonNode envelope = objectMapper.readTree(message);
-            String eventType = envelope.path("eventType").asText();
+            String eventType = envelope.path("eventType").asString();
             if (!"ReservationExpired".equals(eventType)) {
                 return;
             }
             JsonNode payload = envelope.path("payload");
-            String orderNumber = payload.path("orderId").asText();
-            String reservationId = payload.path("reservationId").asText();
+            String orderNumber = payload.path("orderId").asString();
+            String reservationId = payload.path("reservationId").asString();
             if (orderNumber.isBlank()) {
                 log.warn("ReservationExpired event without an order reference ignored");
                 return;

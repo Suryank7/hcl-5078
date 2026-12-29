@@ -12,9 +12,9 @@ negative and a reservation is all-or-nothing.
 
 | Component | Version |
 | --- | --- |
-| Java | 21 (LTS, tested with Temurin 21.0.13) |
-| Spring Boot | 3.3.5 |
-| Spring Cloud | 2023.0.3 (BOM imported) |
+| Java | 27 (bytecode target 27) |
+| Spring Boot | 4.0.11 |
+| Spring Cloud | 2025.1.6 (BOM imported) |
 | MySQL | 8.4 |
 | Kafka | 3.7 (KRaft mode) |
 | Node.js | 22 |

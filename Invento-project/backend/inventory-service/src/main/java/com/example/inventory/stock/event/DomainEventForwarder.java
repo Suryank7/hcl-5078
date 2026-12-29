@@ -2,8 +2,7 @@ package com.example.inventory.stock.event;
 
 import com.example.inventory.stock.outbox.OutboxEvent;
 import com.example.inventory.stock.outbox.OutboxEventRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -72,7 +71,7 @@ public class DomainEventForwarder {
             outbox.setPayload(objectMapper.writeValueAsString(envelope));
             outboxRepository.save(outbox);
             log.info("Queued {} event {} in the outbox", eventType, eventId);
-        } catch (JsonProcessingException | RuntimeException ex) {
+        } catch (RuntimeException ex) {
             log.error("Failed to queue {} event: {}", eventType, ex.getMessage());
         }
     }

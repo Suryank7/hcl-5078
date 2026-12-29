@@ -6,7 +6,7 @@ a real public host, so treat this file as instructions, not as proof for your ho
 
 ## 1. Prepare the host
 
-- A Linux host with Docker Engine and Compose v2, and Java 21 if you build the jars there.
+- A Linux host with Docker Engine and Compose v2, and Java 27 if you build the jars there.
 - A DNS name that points at the host, for example `inventory.example.com`.
 - 4 GB of memory or more. The stack limits use about 5 GB in total, mostly MySQL and Kafka.
 - Disk space for images (about 3 GB), the MySQL volume and the backup directory.

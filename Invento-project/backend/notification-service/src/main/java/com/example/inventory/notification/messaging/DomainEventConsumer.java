@@ -1,8 +1,8 @@
 package com.example.inventory.notification.messaging;
 
 import com.example.inventory.notification.service.NotificationService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -46,8 +46,8 @@ public class DomainEventConsumer {
     private void handle(String rawMessage, String source) {
         try {
             JsonNode envelope = objectMapper.readTree(rawMessage);
-            String eventId = envelope.path("eventId").asText();
-            String eventType = envelope.path("eventType").asText();
+            String eventId = envelope.path("eventId").asString();
+            String eventType = envelope.path("eventType").asString();
             JsonNode payload = envelope.path("payload");
 
             if (eventId.isBlank() || eventType.isBlank()) {
@@ -55,21 +55,21 @@ public class DomainEventConsumer {
                 return;
             }
 
-            String recipient = payload.path("createdBy").asText(payload.path("performedBy").asText("SYSTEM"));
-            String referenceId = payload.path("orderId").asText(payload.path("reservationId").asText(null));
+            String recipient = payload.path("createdBy").asString(payload.path("performedBy").asString("SYSTEM"));
+            String referenceId = payload.path("orderId").asString(payload.path("reservationId").asString(null));
             List<String> details = new ArrayList<>();
 
             switch (eventType) {
-                case "OrderConfirmed" -> details.add("Order " + payload.path("orderNumber").asText()
+                case "OrderConfirmed" -> details.add("Order " + payload.path("orderNumber").asString()
                         + " was confirmed and stock was reserved.");
-                case "OrderCancelled" -> details.add("Order " + payload.path("orderNumber").asText()
+                case "OrderCancelled" -> details.add("Order " + payload.path("orderNumber").asString()
                         + " was cancelled and its reservation released.");
-                case "OrderFulfilled" -> details.add("Order " + payload.path("orderNumber").asText()
+                case "OrderFulfilled" -> details.add("Order " + payload.path("orderNumber").asString()
                         + " was shipped.");
-                case "OrderDelivered" -> details.add("Order " + payload.path("orderNumber").asText()
+                case "OrderDelivered" -> details.add("Order " + payload.path("orderNumber").asString()
                         + " was delivered.");
                 case "StockReceived" -> details.add("Stock received: " + payload.path("quantity").asInt()
-                        + " units (warehouse " + payload.path("warehouseId").asText() + ").");
+                        + " units (warehouse " + payload.path("warehouseId").asString() + ").");
                 case "StockAdjusted" -> details.add("Stock adjusted by " + payload.path("quantity").asInt()
                         + " units. Reason: " + payload.path("reason").asText("not supplied"));
                 case "LowStockDetected" -> details.add("Low stock: available "

@@ -1,8 +1,8 @@
 package com.example.inventory.order.client;
 
 import com.example.inventory.commons.api.BusinessException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import feign.Response;
 import feign.Util;
 import feign.codec.ErrorDecoder;
@@ -30,9 +30,9 @@ public class ApiErrorDecoder implements ErrorDecoder {
             try {
                 String body = Util.toString(response.body().asReader(StandardCharsets.UTF_8));
                 JsonNode node = objectMapper.readTree(body);
-                String code = node.path("code").asText(null);
+                String code = node.path("code").asString(null);
                 if (code != null) {
-                    String message = node.path("message").asText("Downstream request failed.");
+                    String message = node.path("message").asString("Downstream request failed.");
                     Object details = objectMapper.convertValue(node.path("details"), Object.class);
                     HttpStatus status = HttpStatus.resolve(response.status());
                     return new BusinessException(status == null ? HttpStatus.BAD_REQUEST : status, code, message,

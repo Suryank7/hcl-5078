@@ -1,10 +1,10 @@
 package com.example.inventory.auth;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,7 +31,7 @@ class AuthFlowIT {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode node = objectMapper.readTree(body);
-        return "Bearer " + node.path("accessToken").asText();
+        return "Bearer " + node.path("accessToken").asString();
     }
 
     @Test
@@ -53,7 +53,7 @@ class AuthFlowIT {
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshExpiresAt").isNotEmpty())
                 .andReturn().getResponse().getContentAsString();
-        String refreshToken = objectMapper.readTree(body).path("refreshToken").asText();
+        String refreshToken = objectMapper.readTree(body).path("refreshToken").asString();
 
         mockMvc.perform(post("/api/v1/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -76,7 +76,7 @@ class AuthFlowIT {
                         .content("{\"username\":\"admin\",\"password\":\"Admin@12345\"}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        String refreshToken = objectMapper.readTree(body).path("refreshToken").asText();
+        String refreshToken = objectMapper.readTree(body).path("refreshToken").asString();
 
         mockMvc.perform(post("/api/v1/auth/logout")
                         .contentType(MediaType.APPLICATION_JSON)

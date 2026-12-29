@@ -16,6 +16,7 @@ x-service-env: &service-env
   FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
   KAFKA_EVENTS_ENABLED: ${KAFKA_EVENTS_ENABLED:-true}
   KAFKA_CONSUMER_ENABLED: ${KAFKA_CONSUMER_ENABLED:-true}
+  JAVA_OPTS: "-Xmx256m -Xms128m -XX:+UseSerialGC"
 
 services:
   mysql:
@@ -63,7 +64,7 @@ services:
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     ports:
       - "9092:9092"
-    mem_limit: 768m
+    mem_limit: 1536m
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
@@ -100,7 +101,7 @@ services:
       JWT_TTL: ${JWT_TTL:-PT8H}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-P7D}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-    mem_limit: 512m
+    mem_limit: 1024m
     depends_on:
       mysql: { condition: service_healthy }
       eureka-server: { condition: service_started }
@@ -115,7 +116,7 @@ services:
       DB_NAME: inventory_catalog
       DB_USERNAME: ${CATALOG_DB_USERNAME:-catalog_app}
       DB_PASSWORD: ${CATALOG_DB_PASSWORD:?set CATALOG_DB_PASSWORD in .env}
-    mem_limit: 512m
+    mem_limit: 768m
     depends_on:
       mysql: { condition: service_healthy }
       eureka-server: { condition: service_started }
@@ -133,10 +134,10 @@ services:
       RESERVATION_TTL: ${RESERVATION_TTL:-PT2H}
       OUTBOX_ENABLED: ${OUTBOX_ENABLED:-true}
       RESERVATION_EXPIRY_ENABLED: ${RESERVATION_EXPIRY_ENABLED:-true}
-    mem_limit: 512m
+    mem_limit: 768m
     depends_on:
       mysql: { condition: service_healthy }
-      kafka: { condition: service_started }
+      kafka: { condition: service_healthy }
       eureka-server: { condition: service_started }
     ports:
       - "8083:8083"
@@ -151,10 +152,10 @@ services:
       DB_PASSWORD: ${ORDERS_DB_PASSWORD:?set ORDERS_DB_PASSWORD in .env}
       OUTBOX_ENABLED: ${OUTBOX_ENABLED:-true}
       ORDER_RECONCILIATION_ENABLED: ${ORDER_RECONCILIATION_ENABLED:-true}
-    mem_limit: 512m
+    mem_limit: 1024m
     depends_on:
       mysql: { condition: service_healthy }
-      kafka: { condition: service_started }
+      kafka: { condition: service_healthy }
       eureka-server: { condition: service_started }
     ports:
       - "8084:8084"
@@ -167,10 +168,10 @@ services:
       DB_NAME: inventory_notifications
       DB_USERNAME: ${NOTIFY_DB_USERNAME:-notify_app}
       DB_PASSWORD: ${NOTIFY_DB_PASSWORD:?set NOTIFY_DB_PASSWORD in .env}
-    mem_limit: 512m
+    mem_limit: 768m
     depends_on:
       mysql: { condition: service_healthy }
-      kafka: { condition: service_started }
+      kafka: { condition: service_healthy }
       eureka-server: { condition: service_started }
     ports:
       - "8085:8085"
@@ -185,7 +186,7 @@ services:
       RATE_LIMIT_CAPACITY: ${RATE_LIMIT_CAPACITY:-120}
       RATE_LIMIT_REFILL_PER_SECOND: ${RATE_LIMIT_REFILL_PER_SECOND:-20}
       RATE_LIMIT_MAX_KEYS: ${RATE_LIMIT_MAX_KEYS:-10000}
-    mem_limit: 512m
+    mem_limit: 768m
     depends_on:
       eureka-server: { condition: service_started }
     ports:

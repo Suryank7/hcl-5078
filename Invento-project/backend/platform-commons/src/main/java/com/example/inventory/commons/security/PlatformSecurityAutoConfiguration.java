@@ -3,7 +3,7 @@ package com.example.inventory.commons.security;
 import com.example.inventory.commons.api.ApiExceptionHandler;
 import com.example.inventory.commons.api.JsonSecurityHandlers;
 import com.example.inventory.commons.web.CorrelationIdFilter;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
