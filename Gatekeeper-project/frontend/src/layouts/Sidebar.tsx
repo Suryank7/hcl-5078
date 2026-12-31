@@ -28,7 +28,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { user, logout } = useAuth()
   const items = user?.role === 'PLATFORM_ADMIN'
     ? [...navItems, { to: '/organizations', label: 'Organizations', icon: Building2, end: false }]
-    : navItems
+    : user?.role === 'TENANT_ADMIN'
+      ? [...navItems, { to: '/organization', label: 'Organization', icon: Building2, end: false }]
+      : navItems
   const [darkMode, setDarkMode] = useState(
     () => document.documentElement.dataset.theme === 'dark',
   )

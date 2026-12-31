@@ -91,6 +91,42 @@ public class PlatformOrganisationController {
         return ResponseEntity.noContent().build();
     }
 
+    // Multiple tenant administrators per organization.
+    @GetMapping("/{organizationId}/tenant-admins")
+    public ResponseEntity<List<TenantAdminResponse>> listTenantAdmins(
+            @PathVariable Long organizationId) {
+        return ResponseEntity.ok(organizationService.listTenantAdmins(organizationId));
+    }
+
+    @PostMapping("/{organizationId}/tenant-admins")
+    public ResponseEntity<TenantAdminResponse> createTenantAdminById(
+            @PathVariable Long organizationId,
+            @Valid @RequestBody TenantAdminRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(organizationService.createTenantAdminById(organizationId, request));
+    }
+
+    @GetMapping("/{organizationId}/tenant-admins/{adminId}")
+    public ResponseEntity<TenantAdminResponse> getTenantAdminById(
+            @PathVariable Long organizationId, @PathVariable Long adminId) {
+        return ResponseEntity.ok(organizationService.getTenantAdminById(organizationId, adminId));
+    }
+
+    @PutMapping("/{organizationId}/tenant-admins/{adminId}")
+    public ResponseEntity<TenantAdminResponse> updateTenantAdminById(
+            @PathVariable Long organizationId, @PathVariable Long adminId,
+            @Valid @RequestBody TenantAdminRequest request) {
+        return ResponseEntity.ok(
+                organizationService.updateTenantAdminById(organizationId, adminId, request));
+    }
+
+    @DeleteMapping("/{organizationId}/tenant-admins/{adminId}")
+    public ResponseEntity<Void> deleteTenantAdminById(
+            @PathVariable Long organizationId, @PathVariable Long adminId) {
+        organizationService.deleteTenantAdminById(organizationId, adminId);
+        return ResponseEntity.noContent().build();
+    }
+
 //    2. Read All
 //    3. read one
 //    4. update

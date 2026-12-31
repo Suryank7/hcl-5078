@@ -161,13 +161,17 @@ Spring Security is stateless. Roles are mapped from the JWT `role` claim to `ROL
 | `POST` | `/{organizationId}/tenant-admin` | Create the tenant admin for the organization. |
 | `GET` | `/{organizationId}/tenant-admin` | Get the tenant admin. |
 | `PUT` | `/{organizationId}/tenant-admin` | Update username, password, and enabled flag. |
-| `DELETE` | `/{organizationId}/tenant-admin` | Delete the tenant admin. |
+| `DELETE` | `/{organizationId}/tenant-admin` | Delete the tenant admin (compatibility endpoint). |
+| `GET` | `/{organizationId}/tenant-admins` | List tenant admins for the organization. |
+| `POST` | `/{organizationId}/tenant-admins` | Create a tenant admin. |
+| `GET` | `/{organizationId}/tenant-admins/{adminId}` | Get one tenant admin. |
+| `PUT` | `/{organizationId}/tenant-admins/{adminId}` | Update one tenant admin. |
+| `DELETE` | `/{organizationId}/tenant-admins/{adminId}` | Delete one tenant admin. |
 
 Rules:
 
 - Organization name and slug are unique (case-insensitive check in the service).
-- An organization can have only one tenant admin. A second create returns `409`.
-- Usernames are unique across all users.
+- An organization can have many tenant admins. Usernames are unique across all users.
 - Organization status changes publish Kafka configuration events (`ORGANIZATION_ACTIVE`, `ORGANIZATION_SUSPENDED`, etc.) so the gateway refreshes its routes. Only routes of `ACTIVE` organizations are served by the gateway.
 
 #### Tenant organization endpoints
@@ -241,6 +245,7 @@ Validation rules and behavior:
 | `V1__create_api_management_schema.sql` | Creates all management tables, constraints, and indexes. |
 | `V2__seed_management_roles.sql` | Seeds roles `PLATFORM_ADMIN`, `TENANT_ADMIN`, `GATEWAY_SERVICE`. |
 | `V3__seed_platform_accounts.sql` | Seeds system accounts for platform admin and gateway service with password hashes. |
+| `V4__allow_multiple_tenant_admins_per_organization.sql` | Removes the one-admin-per-organization limit and keeps the foreign key. |
 
 `BootstrapCredentialInitializer` can rotate the seeded system account passwords from environment variables when `GATEKEEPER_BOOTSTRAP_ROTATE_CREDENTIALS=true`. No credentials are stored in this README.
 
@@ -261,6 +266,7 @@ Base port: `8080`. It is the runtime data plane.
 - On startup, `GatewayConfigurationLoader` logs in to the management API with the gateway service account, fetches active routes, and loads them into `RouteRegistry`.
 - The management service calls `POST /internal/configuration/refresh` right after each configuration change commits. The endpoint requires `X-Gateway-Refresh-Token` equal to the configured gateway password.
 - `ConfigurationEventConsumer` also listens to `${GATEKEEPER_CONFIGURATION_TOPIC}` with group `${GATEKEEPER_CONFIGURATION_GROUP}`. Each event triggers a full route refresh. Kafka is the fallback broadcast path.
+- A scheduled reconciliation job refreshes routes every 15 seconds as a safety net when direct refresh and Kafka both fail.
 - `RouteRegistry` compiles route patterns with Spring `PathPattern`, sorts by specificity, and serves matching routes atomically.
 
 #### Request handling
@@ -271,7 +277,7 @@ All unmatched paths are received by `GatewayController` (`/**`) and passed to `G
 2. **Route match:** Find the first active route whose `pathPattern` matches the request path. If none, return `404` with outcome `ROUTE_NOT_FOUND`.
 3. **Method check:** If the HTTP method is not in `allowedMethods`, return `405` with an `Allow` header and outcome `METHOD_NOT_ALLOWED`.
 4. **Rate limit:** If `requestsPerMinute` is set, check Redis with an atomic Lua script (`INCR` and `EXPIRE`, 60-second window). The key is `gateway:rate:<organizationId>:<routeId>:<clientIp>`. If Redis is unavailable, return `503` (outcome `POLICY_ERROR`). If over the limit, return `429` with `Retry-After` and outcome `RATE_LIMITED`.
-5. **Idempotency:** If `idempotencyEnabled` is true and the request is `POST` with a non-empty `Idempotency-Key` header, the gateway looks up `gateway:idempotency:<organizationId>:<routeId>:<key>` in Redis. A stored response (kept 24 hours) is replayed with `X-Idempotency-Replayed: true`. The first request takes a short Redis lock and stores the upstream response when the status is below 500. A concurrent duplicate waits briefly, then returns `409` with outcome `IDEMPOTENCY_CONFLICT` if the first request is still running. If Redis is unavailable, the gateway returns `503` (outcome `POLICY_ERROR`). Requests without the header are processed normally.
+5. **Idempotency:** If `idempotencyEnabled` is true and the request is `POST` with a non-empty `Idempotency-Key` header, the gateway looks up `gateway:idempotency:<organizationId>:<routeId>:<key>` in Redis. A stored response (kept 24 hours) is replayed with `X-Idempotency-Replayed: true`. The first request takes a short Redis lock and stores the upstream response when the status is below 500. A concurrent duplicate waits briefly, then returns `409` with outcome `IDEMPOTENCY_CONFLICT` if the first request is still running. If Redis is unavailable, the gateway returns `503` (outcome `POLICY_ERROR`). Requests without the header are processed normally. A different request body with the same key returns `409` with outcome `IDEMPOTENCY_MISMATCH`.
 6. **Proxy:** Build the upstream URL from `targetBaseUrl`, `targetPathPrefix`, the unmatched remainder of the request path, and the query string. Remove hop-by-hop headers. Apply `REQUEST` header rules (`ADD` replaces the value; `REMOVE` deletes it). Send the request with the route timeout (default 30000 ms if unset). Redirects are not followed.
 7. **Response:** Copy upstream headers, drop hop-by-hop headers, apply `RESPONSE` header rules, add rate limit headers (`X-RateLimit-Limit`, `X-RateLimit-Remaining`) when a limit is set, and set `X-Correlation-ID`.
 8. **Errors:** Timeout gives `504` (`UPSTREAM_TIMEOUT`). Connection or I/O failure gives `502` (`UPSTREAM_ERROR`). Error bodies are JSON with status, message, correlation ID, and timestamp.
@@ -346,7 +352,7 @@ JWT validation uses the same `GATEKEEPER_JWT_SECRET` and HS256 as the management
 |---|---|
 | `organizations` | `id`, unique `name`, unique `slug`, `status` (`PENDING`, `ACTIVE`, `SUSPENDED`, `DELETED`), timestamps, `deleted_at`. |
 | `roles` | `id`, unique `name`. |
-| `management_users` | `id`, `organization_id` (nullable, unique so one admin per organization), `role_id`, unique `username`, `password_hash`, `enabled`, timestamps. |
+| `management_users` | `id`, `organization_id` (nullable; many tenant admins per organization), `role_id`, unique `username`, `password_hash`, `enabled`, timestamps. |
 | `api_routes` | `id`, `organization_id`, `route_id`, `name`, `path_pattern`, `target_base_url`, `target_path_prefix`, `requests_per_minute`, `response_timeout_ms`, `idempotency_enabled`, `active`, `configuration_version`, timestamps. Unique (`organization_id`, `route_id`). |
 | `route_allowed_methods` | Composite key (`route_pk`, `http_method`), cascade delete with route. |
 | `route_header_rules` | `direction`, `action`, `header_name`, `header_value`, timestamps, cascade delete with route. |
@@ -397,7 +403,8 @@ In development, Vite proxies these prefixes to `localhost:8081`, `8080`, and `80
 | `/analytics/requests` | Usage explorer | Paginated events with filters; links to request details. |
 | `/analytics/requests/:eventId` | Request details | Full details of one access event. |
 | `/services` | Services | Live health of gateway, management, and analytics services. |
-| `/organizations` | Organizations | Platform admin only. Create, edit, activate, suspend, delete organizations and manage their tenant administrator. |
+| `/organizations` | Organizations | Platform admin only. Create, edit, activate, suspend, delete organizations and manage their tenant administrators. |
+| `/organization` | Organization | Tenant admin only. View and rename the signed-in tenant's organization. |
 
 ### Auth and session behavior
 
@@ -412,6 +419,7 @@ In development, Vite proxies these prefixes to `localhost:8081`, `8080`, and `80
 
 - `TENANT_ADMIN` sees tenant overview, route management, tenant analytics, usage explorer, request details, and services.
 - `PLATFORM_ADMIN` sees platform overview, aggregated analytics, usage explorer, request details, and services. Route registry shows a permission message instead of tenant routes.
+- `TENANT_ADMIN` can also open `/organization` to view and rename the organization.
 - The sidebar shows Workspace links (Overview, API Routes, Analytics, Services), a dark-mode button, the signed-in user, and a sign-out button. Platform admins also see the Organizations link.
 - Platform administration (organizations and tenant admins) is available in the frontend at `/organizations`. The page supports create, edit, activate, suspend, delete organization, and create, update, delete tenant administrator. Tenant admins who open the URL see a permission message.
 
@@ -722,7 +730,7 @@ docker compose -f deployment/docker-compose.prod.yml --env-file deployment/.env 
 | Page reload logs the user out | The session is stored in `sessionStorage` per tab. If the token expired or the storage was cleared, sign in again. |
 | `409 A request with this Idempotency-Key is in progress` | The first request with the same `Idempotency-Key` is still running. Wait for its response, then retry with the same key. |
 | Duplicate route ID error | The route ID already exists in that organization. Choose another ID. |
-| Duplicate tenant admin error | Each organization allows only one tenant admin. Update the existing one. |
+| Duplicate tenant admin username | Usernames must be unique. Choose another username. |
 | Analytics event missing | Kafka delivery is asynchronous. Wait a few seconds. Check gateway logs for publishing errors and analytics logs for consumer errors. |
 
 More detailed runbooks:
@@ -811,10 +819,8 @@ Say: "Existing gateways are strong at proxying. Gatekeeper shows the full contro
 
 ## Known limits
 
-- Each organization has exactly one tenant admin.
-- The gateway route refresh calls the gateway directly first and uses Kafka as a fallback. If both fail, the gateway keeps the previous route set until the next event or restart.
-- POST idempotency uses Redis and keeps responses for 24 hours. Keys are scoped per route and organization. The same key with a different request body is not rejected.
-- Platform organization management is available only to `PLATFORM_ADMIN`. Tenant admins can view and rename their own organization through the tenant API, but there is no page for it yet.
+- The gateway route refresh calls the gateway directly first and uses Kafka as a fallback. If both fail, a background reconciliation job retries every 15 seconds.
+- POST idempotency uses Redis and keeps responses for 24 hours. Keys are scoped per route and organization. The same key with a different request body returns `409`.
 - Access events are stored without expiry policies beyond MongoDB volume management.
 - The development `compose.yaml` has no authentication on Redis, Kafka, or MongoDB.
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { PageHeader } from '../../components/common/PageHeader'
@@ -14,7 +14,7 @@ import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { ConfirmationDialog } from '../../components/common/ConfirmationDialog'
 import { useAuth } from '../../features/auth/AuthContext'
 import { organizationsApi } from '../../api/organizations.api'
-import type { OrganizationResponse, OrganizationStatus } from '../../types/api'
+import type { OrganizationResponse, OrganizationStatus, TenantAdminResponse } from '../../types/api'
 
 function apiErrorMessage(error: unknown, fallback: string) {
   const ax = error as { response?: { data?: { message?: string } }; message?: string } | null
@@ -48,12 +48,14 @@ export function OrganizationsPage() {
   const [deleteTarget, setDeleteTarget] = useState<OrganizationResponse | null>(null)
 
   const [adminOrg, setAdminOrg] = useState<OrganizationResponse | null>(null)
+  const [adminFormOpen, setAdminFormOpen] = useState(false)
+  const [editingAdmin, setEditingAdmin] = useState<TenantAdminResponse | null>(null)
   const [adminUsername, setAdminUsername] = useState('')
   const [adminPassword, setAdminPassword] = useState('')
   const [adminEnabled, setAdminEnabled] = useState(true)
   const [adminError, setAdminError] = useState<string | null>(null)
   const [adminNotice, setAdminNotice] = useState<string | null>(null)
-  const [deleteAdminOpen, setDeleteAdminOpen] = useState(false)
+  const [deleteAdminTarget, setDeleteAdminTarget] = useState<TenantAdminResponse | null>(null)
 
   const orgsQuery = useQuery({
     queryKey: ['organizations'],
@@ -61,22 +63,16 @@ export function OrganizationsPage() {
     enabled: isPlatform,
   })
 
-  const adminQuery = useQuery({
-    queryKey: ['tenant-admin', adminOrg?.id],
-    queryFn: () => organizationsApi.getTenantAdmin(adminOrg!.id),
+  const adminsQuery = useQuery({
+    queryKey: ['tenant-admins', adminOrg?.id],
+    queryFn: () => organizationsApi.listTenantAdmins(adminOrg!.id),
     enabled: isPlatform && adminOrg !== null,
     retry: false,
   })
 
-  useEffect(() => {
-    if (adminQuery.data) {
-      setAdminUsername(adminQuery.data.username)
-      setAdminPassword('')
-      setAdminEnabled(adminQuery.data.enabled)
-    }
-  }, [adminQuery.data])
-
   const invalidateOrgs = () => qc.invalidateQueries({ queryKey: ['organizations'] })
+  const invalidateAdmins = (orgId?: number) =>
+    qc.invalidateQueries({ queryKey: ['tenant-admins', orgId ?? adminOrg?.id] })
 
   const orgMutation = useMutation({
     mutationFn: (payload: { id?: number; name: string; slug: string }) =>
@@ -128,44 +124,44 @@ export function OrganizationsPage() {
   const saveAdminMutation = useMutation({
     mutationFn: (payload: {
       orgId: number
-      exists: boolean
+      adminId?: number
       username: string
       password: string
       enabled: boolean
     }) =>
-      payload.exists
-        ? organizationsApi.updateTenantAdmin(payload.orgId, {
+      payload.adminId
+        ? organizationsApi.updateTenantAdminById(payload.orgId, payload.adminId, {
             username: payload.username,
             password: payload.password,
             enabled: payload.enabled,
           })
-        : organizationsApi.createTenantAdmin(payload.orgId, {
+        : organizationsApi.createTenantAdminById(payload.orgId, {
             username: payload.username,
             password: payload.password,
             enabled: payload.enabled,
           }),
     onSuccess: (saved) => {
-      qc.invalidateQueries({ queryKey: ['tenant-admin', saved.organizationId] })
+      invalidateAdmins(saved.organizationId ?? adminOrg?.id)
       setAdminPassword('')
       setAdminError(null)
       setAdminNotice(`Tenant administrator "${saved.username}" saved.`)
+      setAdminFormOpen(false)
+      setEditingAdmin(null)
     },
     onError: (err) => setAdminError(apiErrorMessage(err, 'Could not save tenant administrator.')),
   })
 
   const deleteAdminMutation = useMutation({
-    mutationFn: (orgId: number) => organizationsApi.deleteTenantAdmin(orgId),
-    onSuccess: (_data, orgId) => {
-      qc.invalidateQueries({ queryKey: ['tenant-admin', orgId] })
-      setDeleteAdminOpen(false)
-      setAdminUsername('')
-      setAdminPassword('')
-      setAdminEnabled(true)
+    mutationFn: (payload: { orgId: number; adminId: number }) =>
+      organizationsApi.deleteTenantAdminById(payload.orgId, payload.adminId),
+    onSuccess: (_data, payload) => {
+      invalidateAdmins(payload.orgId)
+      setDeleteAdminTarget(null)
       setAdminError(null)
       setAdminNotice('Tenant administrator deleted.')
     },
     onError: (err) => {
-      setDeleteAdminOpen(false)
+      setDeleteAdminTarget(null)
       setAdminError(apiErrorMessage(err, 'Could not delete tenant administrator.'))
     },
   })
@@ -230,11 +226,33 @@ export function OrganizationsPage() {
 
   const openAdmin = (org: OrganizationResponse) => {
     setAdminOrg(org)
+    setAdminFormOpen(false)
+    setEditingAdmin(null)
     setAdminUsername('')
     setAdminPassword('')
     setAdminEnabled(true)
     setAdminError(null)
     setAdminNotice(null)
+  }
+
+  const openEditAdmin = (admin: TenantAdminResponse) => {
+    setEditingAdmin(admin)
+    setAdminUsername(admin.username)
+    setAdminPassword('')
+    setAdminEnabled(admin.enabled)
+    setAdminError(null)
+    setAdminNotice(null)
+    setAdminFormOpen(true)
+  }
+
+  const openNewAdmin = () => {
+    setEditingAdmin(null)
+    setAdminUsername('')
+    setAdminPassword('')
+    setAdminEnabled(true)
+    setAdminError(null)
+    setAdminNotice(null)
+    setAdminFormOpen(true)
   }
 
   const handleAdminSubmit = (event: FormEvent) => {
@@ -252,17 +270,12 @@ export function OrganizationsPage() {
     setAdminNotice(null)
     saveAdminMutation.mutate({
       orgId: adminOrg.id,
-      exists: !!adminQuery.data,
+      adminId: editingAdmin?.id,
       username: adminUsername.trim(),
       password: adminPassword,
       enabled: adminEnabled,
     })
   }
-
-  const adminStatus = (adminQuery.error as { response?: { status?: number } } | null)
-    ?.response?.status
-  const adminNotFound = adminQuery.isError && adminStatus === 404
-  const hasAdmin = !!adminQuery.data
 
   const breadcrumb = <Breadcrumb items={[{ label: 'Platform' }, { label: 'Organizations' }]} />
 
@@ -307,6 +320,7 @@ export function OrganizationsPage() {
   }
 
   const organizations = orgsQuery.data ?? []
+  const admins = adminsQuery.data ?? []
 
   return (
     <div className="page">
@@ -396,47 +410,84 @@ export function OrganizationsPage() {
 
       {adminOrg && (
         <Card
-          title={`Tenant administrator · ${adminOrg.name}`}
-          subtitle={
-            hasAdmin
-              ? 'Each organization has exactly one tenant administrator. Update the account or change its password.'
-              : adminNotFound
-                ? 'This organization has no tenant administrator yet. Create one to let the tenant sign in.'
-                : 'Loading tenant administrator.'
-          }
+          title={`Tenant administrators · ${adminOrg.name}`}
+          subtitle="An organization can have several tenant administrators. Each can sign in to the tenant workspace."
           actions={
             <Button variant="ghost" onClick={() => setAdminOrg(null)}>
               Close
             </Button>
           }
         >
-          {adminQuery.isLoading && !adminNotFound && (
-            <LoadingSkeleton rows={3} height={28} />
-          )}
+          {adminsQuery.isLoading && <LoadingSkeleton rows={3} height={28} />}
 
-          {adminQuery.isError && !adminNotFound && (
+          {adminsQuery.isError && (
             <ErrorAlert
               error={{
-                status: adminStatus ?? 0,
-                message: 'Failed to load tenant administrator.',
+                status: (adminsQuery.error as { response?: { status?: number } } | null)?.response
+                  ?.status ?? 0,
+                message: 'Failed to load tenant administrators.',
                 errors: null,
                 timestamp: new Date().toISOString(),
               }}
             />
           )}
 
-          {!adminQuery.isLoading && !adminQuery.isError && adminQuery.data !== undefined && (
-            <p className="page-note">
-              Username: <span className="mono">{adminQuery.data.username}</span>
-            </p>
+          {!adminsQuery.isLoading && !adminsQuery.isError && (
+            <>
+              {admins.length === 0 ? (
+                <p className="page-note">No tenant administrators exist for this organization.</p>
+              ) : (
+                <DataTable<TenantAdminResponse>
+                  rows={admins}
+                  keyField="id"
+                  caption="Tenant administrators"
+                  columns={[
+                    {
+                      key: 'username',
+                      header: 'Username',
+                      render: (admin) => <span className="mono">{admin.username}</span>,
+                    },
+                    {
+                      key: 'enabled',
+                      header: 'Enabled',
+                      render: (admin) => (admin.enabled ? 'Yes' : 'No'),
+                    },
+                    {
+                      key: 'actions',
+                      header: 'Actions',
+                      render: (admin) => (
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                          <Button
+                            variant="ghost"
+                            className="btn-sm"
+                            onClick={() => openEditAdmin(admin)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            className="btn-sm"
+                            onClick={() => setDeleteAdminTarget(admin)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              )}
+
+              <div className="before-saving-actions">
+                <Button variant="secondary" onClick={openNewAdmin}>
+                  Add administrator
+                </Button>
+              </div>
+            </>
           )}
 
-          {adminNotFound && (
-            <p className="page-note">No tenant administrator exists for this organization.</p>
-          )}
-
-          {!adminQuery.isLoading && (hasAdmin || adminNotFound) && (
-            <form onSubmit={handleAdminSubmit} noValidate>
+          {adminFormOpen && (
+            <form onSubmit={handleAdminSubmit} noValidate style={{ marginTop: '16px' }}>
               <div className="form-grid form-grid--2">
                 <Input
                   label="Username"
@@ -445,14 +496,14 @@ export function OrganizationsPage() {
                   placeholder="e.g. acme-admin"
                 />
                 <Input
-                  label={hasAdmin ? 'New password' : 'Password'}
+                  label={editingAdmin ? 'New password' : 'Password'}
                   type="password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
                   placeholder="At least 8 characters"
                   helper={
-                    hasAdmin
-                      ? 'Saving saves this password for the tenant administrator.'
+                    editingAdmin
+                      ? 'Saving sets this password for the selected administrator.'
                       : 'Minimum 8 characters.'
                   }
                 />
@@ -496,20 +547,26 @@ export function OrganizationsPage() {
               )}
 
               <div className="before-saving-actions">
-                {hasAdmin && (
-                  <Button
-                    variant="danger"
-                    onClick={() => setDeleteAdminOpen(true)}
-                    disabled={deleteAdminMutation.isPending}
-                  >
-                    Delete tenant admin
-                  </Button>
-                )}
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setAdminFormOpen(false)
+                    setEditingAdmin(null)
+                  }}
+                >
+                  Cancel
+                </Button>
                 <Button type="submit" loading={saveAdminMutation.isPending}>
-                  {hasAdmin ? 'Update tenant administrator' : 'Create tenant administrator'}
+                  {editingAdmin ? 'Update administrator' : 'Create administrator'}
                 </Button>
               </div>
             </form>
+          )}
+
+          {adminNotice && !adminFormOpen && (
+            <p className="page-note" role="status">
+              {adminNotice}
+            </p>
           )}
         </Card>
       )}
@@ -518,7 +575,7 @@ export function OrganizationsPage() {
         {organizations.length === 0 ? (
           <EmptyState
             title="No organizations yet"
-            message="Create an organization, add its tenant administrator, then set the organization to ACTIVE."
+            message="Create an organization, add its tenant administrators, then set the organization to ACTIVE."
           />
         ) : (
           <DataTable<OrganizationResponse>
@@ -572,7 +629,7 @@ export function OrganizationsPage() {
                       {org.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
                     </Button>
                     <Button variant="ghost" className="btn-sm" onClick={() => openAdmin(org)}>
-                      Tenant admin
+                      Tenant admins
                     </Button>
                     <Button
                       variant="ghost"
@@ -590,9 +647,9 @@ export function OrganizationsPage() {
       </section>
 
       <p className="page-note">
-        Organization lifecycle: create the organization, create its tenant administrator, then set
-        the status to ACTIVE. Suspending or deleting an organization blocks tenant sign-in and
-        removes its routes from the gateway.
+        Organization lifecycle: create the organization, create at least one tenant administrator,
+        then set the status to ACTIVE. Suspending or deleting an organization blocks tenant sign-in
+        and removes its routes from the gateway.
       </p>
 
       <ConfirmationDialog
@@ -612,18 +669,20 @@ export function OrganizationsPage() {
       />
 
       <ConfirmationDialog
-        open={deleteAdminOpen}
+        open={deleteAdminTarget !== null}
         title="Delete tenant administrator?"
         message={
-          adminOrg
-            ? `Delete the tenant administrator for "${adminOrg.name}"? The tenant will not be able to sign in.`
+          deleteAdminTarget
+            ? `Delete tenant administrator "${deleteAdminTarget.username}"? That account will no longer be able to sign in.`
             : ''
         }
         confirmLabel="Delete tenant admin"
         onConfirm={() => {
-          if (adminOrg) deleteAdminMutation.mutate(adminOrg.id)
+          if (deleteAdminTarget && adminOrg) {
+            deleteAdminMutation.mutate({ orgId: adminOrg.id, adminId: deleteAdminTarget.id })
+          }
         }}
-        onCancel={() => setDeleteAdminOpen(false)}
+        onCancel={() => setDeleteAdminTarget(null)}
         busy={deleteAdminMutation.isPending}
       />
     </div>

@@ -225,6 +225,93 @@ public class OrganizationService {
     }
 
     @Transactional(readOnly = true)
+    public List<TenantAdminResponse> listTenantAdmins(Long organizationId) {
+        getOrganization(organizationId);
+        List<TenantAdminResponse> response = new ArrayList<TenantAdminResponse>();
+        for (ManagementUser user : managementUserRepository.findAllByOrganizationIdOrderByIdAsc(organizationId)) {
+            response.add(TenantAdminResponse.from(user));
+        }
+        return response;
+    }
+
+    @Transactional
+    public TenantAdminResponse createTenantAdminById(Long organizationId, TenantAdminRequest request) {
+        long startedAt = System.nanoTime();
+        Organization organization = getOrganization(organizationId);
+
+        if (managementUserRepository.existsByUsername(request.getUsername())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Username already exists");
+        }
+
+        Role role = roleRepository.findByName("TENANT_ADMIN")
+                .orElseThrow(() -> new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "TENANT_ADMIN role is missing"));
+
+        ManagementUser user = new ManagementUser();
+        user.setOrganization(organization);
+        user.setRole(role);
+        user.setUsername(request.getUsername());
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setEnabled(request.isEnabled());
+        user.setCreatedAt(LocalDateTime.now());
+        user.setUpdatedAt(LocalDateTime.now());
+        managementUserRepository.save(user);
+
+        auditService.record(organization, "CREATE_TENANT_ADMIN",
+                "MANAGEMENT_USER", user.getId().toString(),
+                startedAt, "Tenant administrator created");
+
+        return TenantAdminResponse.from(user);
+    }
+
+    @Transactional(readOnly = true)
+    public TenantAdminResponse getTenantAdminById(Long organizationId, Long adminId) {
+        return TenantAdminResponse.from(getTenantAdminEntityById(organizationId, adminId));
+    }
+
+    @Transactional
+    public TenantAdminResponse updateTenantAdminById(Long organizationId, Long adminId,
+                                                    TenantAdminRequest request) {
+        long startedAt = System.nanoTime();
+        ManagementUser user = getTenantAdminEntityById(organizationId, adminId);
+
+        if (!user.getUsername().equals(request.getUsername())
+                && managementUserRepository.existsByUsername(request.getUsername())) {
+            throw new ApiException(HttpStatus.CONFLICT, "Username already exists");
+        }
+
+        user.setUsername(request.getUsername());
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        user.setEnabled(request.isEnabled());
+        user.setUpdatedAt(LocalDateTime.now());
+
+        auditService.record(user.getOrganization(), "UPDATE_TENANT_ADMIN",
+                "MANAGEMENT_USER", user.getId().toString(), startedAt,
+                "Tenant administrator updated");
+
+        return TenantAdminResponse.from(user);
+    }
+
+    @Transactional
+    public void deleteTenantAdminById(Long organizationId, Long adminId) {
+        long startedAt = System.nanoTime();
+
+        ManagementUser user = getTenantAdminEntityById(organizationId, adminId);
+
+        auditService.record(user.getOrganization(), "DELETE_TENANT_ADMIN",
+                "MANAGEMENT_USER", user.getId().toString(), startedAt,
+                "Tenant administrator deleted");
+
+        managementUserRepository.delete(user);
+    }
+
+    private ManagementUser getTenantAdminEntityById(Long organizationId, Long adminId) {
+        getOrganization(organizationId);
+        return managementUserRepository.findByIdAndOrganizationId(adminId, organizationId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Tenant administrator not found"));
+    }
+
+    @Transactional(readOnly = true)
     public OrganizationResponse getOwnOrganization() {
         return OrganizationResponse.from(tenantContext.getOrganization());
     }

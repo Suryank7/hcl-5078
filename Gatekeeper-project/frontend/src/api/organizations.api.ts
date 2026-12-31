@@ -36,6 +36,7 @@ export const organizationsApi = {
   delete: async (id: number): Promise<void> => {
     await managementApi.delete(`${BASE}/${id}`)
   },
+  // Singular endpoints kept for compatibility.
   getTenantAdmin: async (organizationId: number): Promise<TenantAdminResponse> => {
     const res = await managementApi.get<TenantAdminResponse>(
       `${BASE}/${organizationId}/tenant-admin`,
@@ -64,5 +65,56 @@ export const organizationsApi = {
   },
   deleteTenantAdmin: async (organizationId: number): Promise<void> => {
     await managementApi.delete(`${BASE}/${organizationId}/tenant-admin`)
+  },
+  // Multiple administrators per organization.
+  listTenantAdmins: async (organizationId: number): Promise<TenantAdminResponse[]> => {
+    const res = await managementApi.get<TenantAdminResponse[]>(
+      `${BASE}/${organizationId}/tenant-admins`,
+    )
+    return res.data
+  },
+  getTenantAdminById: async (
+    organizationId: number,
+    adminId: number,
+  ): Promise<TenantAdminResponse> => {
+    const res = await managementApi.get<TenantAdminResponse>(
+      `${BASE}/${organizationId}/tenant-admins/${adminId}`,
+    )
+    return res.data
+  },
+  createTenantAdminById: async (
+    organizationId: number,
+    body: TenantAdminRequest,
+  ): Promise<TenantAdminResponse> => {
+    const res = await managementApi.post<TenantAdminResponse>(
+      `${BASE}/${organizationId}/tenant-admins`,
+      body,
+    )
+    return res.data
+  },
+  updateTenantAdminById: async (
+    organizationId: number,
+    adminId: number,
+    body: TenantAdminRequest,
+  ): Promise<TenantAdminResponse> => {
+    const res = await managementApi.put<TenantAdminResponse>(
+      `${BASE}/${organizationId}/tenant-admins/${adminId}`,
+      body,
+    )
+    return res.data
+  },
+  deleteTenantAdminById: async (organizationId: number, adminId: number): Promise<void> => {
+    await managementApi.delete(`${BASE}/${organizationId}/tenant-admins/${adminId}`)
+  },
+}
+
+export const tenantOrganizationApi = {
+  get: async (): Promise<OrganizationResponse> => {
+    const res = await managementApi.get<OrganizationResponse>('/api/tenant/organization')
+    return res.data
+  },
+  update: async (body: { name: string }): Promise<OrganizationResponse> => {
+    const res = await managementApi.put<OrganizationResponse>('/api/tenant/organization', body)
+    return res.data
   },
 }

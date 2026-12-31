@@ -27,7 +27,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.Base64;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
@@ -123,14 +125,27 @@ public class GatewayService {
                             correlationId, policyHeaders));
         }
 
+        // Read the request body once so it can be forwarded and hashed for idempotency.
+        byte[] requestBody;
+        try {
+            requestBody = request.getInputStream().readAllBytes();
+        } catch (IOException exception) {
+            return finish(route, rateLimit, request, correlationId, startedAt, "UPSTREAM_ERROR",
+                    HttpStatus.BAD_GATEWAY.value(), false, null, null,
+                    error(HttpStatus.BAD_GATEWAY, "Target service is unavailable",
+                            correlationId, policyHeaders));
+        }
+
         // Idempotency check for POST requests with an Idempotency-Key header.
         String idempotencyKey = null;
         boolean idempotencyLockHeld = false;
+        String idempotencyRequestHash = null;
 
         if (route.isIdempotencyEnabled() && "POST".equals(request.getMethod())) {
             String header = request.getHeader("Idempotency-Key");
             if (header != null && !header.trim().isEmpty()) {
                 idempotencyKey = header.trim();
+                idempotencyRequestHash = sha256(requestBody);
                 try {
                     CachedResponse cached = null;
                     for (int attempt = 0; attempt < 30; attempt++) {
@@ -157,6 +172,15 @@ public class GatewayService {
                     }
 
                     if (cached != null) {
+                        if (cached.getRequestHash() != null
+                                && !cached.getRequestHash().equals(idempotencyRequestHash)) {
+                            return finish(route, rateLimit, request, correlationId, startedAt,
+                                    "IDEMPOTENCY_MISMATCH", HttpStatus.CONFLICT.value(), false,
+                                    null, null,
+                                    error(HttpStatus.CONFLICT,
+                                            "Idempotency-Key was already used with a different request body",
+                                            correlationId, policyHeaders));
+                        }
                         return finish(route, rateLimit, request, correlationId, startedAt,
                                 "IDEMPOTENT_REPLAY", cached.getStatus(), false, null, null,
                                 cachedResponse(cached, policyHeaders, correlationId));
@@ -182,7 +206,8 @@ public class GatewayService {
 
         try {
             URI targetUri = targetUri(compiledRoute, route, request);
-            HttpRequest builtRequest = buildTargetRequest(route, request, targetUri, correlationId);
+            HttpRequest builtRequest = buildTargetRequest(route, request, targetUri, correlationId,
+                    requestBody);
 
             HttpResponse<byte[]> targetResponse = httpClient.send(builtRequest,
                     HttpResponse.BodyHandlers.ofByteArray());
@@ -193,7 +218,7 @@ public class GatewayService {
             if (idempotencyKey != null && targetResponse.statusCode() < 500) {
                 idempotencyService.store(route, idempotencyKey,
                         cachedResponse(targetResponse.statusCode(), responseHeaders,
-                                targetResponse.body()));
+                                targetResponse.body(), idempotencyRequestHash));
             }
 
             String outcome = "SUCCESS";
@@ -226,7 +251,8 @@ public class GatewayService {
         }
     }
 
-    private CachedResponse cachedResponse(int status, HttpHeaders headers, byte[] body) {
+    private CachedResponse cachedResponse(int status, HttpHeaders headers, byte[] body,
+                                          String requestHash) {
         Map<String, List<String>> storedHeaders = new LinkedHashMap<String, List<String>>();
 
         headers.forEach((name, values) -> {
@@ -242,7 +268,17 @@ public class GatewayService {
         });
 
         return new CachedResponse(status, storedHeaders,
-                Base64.getEncoder().encodeToString(body == null ? new byte[0] : body));
+                Base64.getEncoder().encodeToString(body == null ? new byte[0] : body),
+                requestHash);
+    }
+
+    private String sha256(byte[] body) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(body == null ? new byte[0] : body));
+        } catch (Exception exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
     }
 
     private ResponseEntity<byte[]> cachedResponse(CachedResponse cached,
@@ -351,7 +387,7 @@ public class GatewayService {
     }
 
     private HttpRequest buildTargetRequest(GatewayRoute route, HttpServletRequest request,
-                                           URI targetUri, String correlationId) throws IOException {
+                                           URI targetUri, String correlationId, byte[] body) throws IOException {
         Map<String, List<String>> headers = new LinkedHashMap<String, List<String>>();
         Map<String, String> headerNames = new LinkedHashMap<String, String>();
 
@@ -410,9 +446,7 @@ public class GatewayService {
             }
         }
 
-        byte[] body = request.getInputStream().readAllBytes();
-
-        if (body.length == 0) {
+        if (body == null || body.length == 0) {
             builder.method(request.getMethod(), HttpRequest.BodyPublishers.noBody());
         } else {
             builder.method(request.getMethod(), HttpRequest.BodyPublishers.ofByteArray(body));
