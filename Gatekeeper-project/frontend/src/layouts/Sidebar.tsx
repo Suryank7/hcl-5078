@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { LayoutGrid, Route, LineChart, Server, LogOut, Moon, Sun } from 'lucide-react'
+import { Building2, LayoutGrid, Route, LineChart, Server, LogOut, Moon, Sun } from 'lucide-react'
 import { useAuth } from '../features/auth/AuthContext'
 
 const navItems = [
@@ -26,6 +26,9 @@ function initialsFor(username?: string) {
 
 export function Sidebar({ open = false, onClose }: SidebarProps) {
   const { user, logout } = useAuth()
+  const items = user?.role === 'PLATFORM_ADMIN'
+    ? [...navItems, { to: '/organizations', label: 'Organizations', icon: Building2, end: false }]
+    : navItems
   const [darkMode, setDarkMode] = useState(
     () => document.documentElement.dataset.theme === 'dark',
   )
@@ -60,7 +63,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
       <div className="sidebar__section-label nav-label">Workspace</div>
 
       <nav className="sidebar__nav" aria-label="Workspace">
-        {navItems.map((item) => {
+        {items.map((item) => {
           const Icon = item.icon
           return (
             <NavLink

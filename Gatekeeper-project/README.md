@@ -207,7 +207,7 @@ Route fields:
 | `targetPathPrefix` | Upstream path prefix. Must start with `/`. |
 | `requestsPerMinute` | Optional rate limit per client IP. `null` means no rate limit. |
 | `responseTimeoutMs` | Upstream response timeout in milliseconds. |
-| `idempotencyEnabled` | Stored and passed to the gateway. The gateway currently has a placeholder for POST idempotency. |
+| `idempotencyEnabled` | When true, the gateway enforces POST idempotency for requests that send an `Idempotency-Key` header. |
 | `active` | Inactive routes are stored but are not served. |
 | `allowedMethods` | Set of HTTP methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`). |
 | `headerRules` | Request/response header add or remove rules. `ADD` requires a value. |
@@ -219,6 +219,7 @@ Validation rules and behavior:
 - `targetBaseUrl` must use `http` or `https`.
 - Header rule direction must be `REQUEST` or `RESPONSE`; action must be `ADD` or `REMOVE`.
 - A duplicate `routeId` in the same organization returns `409`.
+- An active route path (`pathPattern`) must be unique among active routes in the same organization. Creating, updating, or activating a route that would cause two active routes with the same path returns `409` with `Another active route already uses pathPattern <path>`.
 - Route configuration versions are per organization and route ID. Every create, update, status change, and delete creates a version row with a JSON snapshot and change type (`CREATED`, `UPDATED`, `ACTIVATED`, `DEACTIVATED`, `DELETED`).
 - Deleting a route removes it from the active route table, but version history is kept. Creating a route again with the same `routeId` starts at the next version number after the highest existing version.
 - Creating a route publishes `CREATED`; updates publish `UPDATED`; status changes publish `ACTIVATED` or `DEACTIVATED`; deletes publish `DELETED`. Events go to `GATEKEEPER_CONFIGURATION_TOPIC`.
@@ -227,6 +228,7 @@ Validation rules and behavior:
 #### Gateway configuration endpoint
 
 - `GET /api/gateway/routes` returns all active routes for active organizations. It requires the `GATEWAY_SERVICE` role. The gateway calls this at startup and after each configuration event.
+- After a configuration change commits, the management service also calls the gateway internal refresh endpoint (`POST /internal/configuration/refresh`) with the shared gateway password in `X-Gateway-Refresh-Token`. This applies route changes immediately. Kafka events remain as the durable fallback.
 
 #### Health
 
@@ -257,7 +259,8 @@ Base port: `8080`. It is the runtime data plane.
 #### Startup and configuration refresh
 
 - On startup, `GatewayConfigurationLoader` logs in to the management API with the gateway service account, fetches active routes, and loads them into `RouteRegistry`.
-- `ConfigurationEventConsumer` listens to `${GATEKEEPER_CONFIGURATION_TOPIC}` with group `${GATEKEEPER_CONFIGURATION_GROUP}`. Each event triggers a full route refresh. Delivery can take a few seconds.
+- The management service calls `POST /internal/configuration/refresh` right after each configuration change commits. The endpoint requires `X-Gateway-Refresh-Token` equal to the configured gateway password.
+- `ConfigurationEventConsumer` also listens to `${GATEKEEPER_CONFIGURATION_TOPIC}` with group `${GATEKEEPER_CONFIGURATION_GROUP}`. Each event triggers a full route refresh. Kafka is the fallback broadcast path.
 - `RouteRegistry` compiles route patterns with Spring `PathPattern`, sorts by specificity, and serves matching routes atomically.
 
 #### Request handling
@@ -268,7 +271,7 @@ All unmatched paths are received by `GatewayController` (`/**`) and passed to `G
 2. **Route match:** Find the first active route whose `pathPattern` matches the request path. If none, return `404` with outcome `ROUTE_NOT_FOUND`.
 3. **Method check:** If the HTTP method is not in `allowedMethods`, return `405` with an `Allow` header and outcome `METHOD_NOT_ALLOWED`.
 4. **Rate limit:** If `requestsPerMinute` is set, check Redis with an atomic Lua script (`INCR` and `EXPIRE`, 60-second window). The key is `gateway:rate:<organizationId>:<routeId>:<clientIp>`. If Redis is unavailable, return `503` (outcome `POLICY_ERROR`). If over the limit, return `429` with `Retry-After` and outcome `RATE_LIMITED`.
-5. **Idempotency:** If enabled for `POST`, the current code has a placeholder and does not yet enforce idempotency.
+5. **Idempotency:** If `idempotencyEnabled` is true and the request is `POST` with a non-empty `Idempotency-Key` header, the gateway looks up `gateway:idempotency:<organizationId>:<routeId>:<key>` in Redis. A stored response (kept 24 hours) is replayed with `X-Idempotency-Replayed: true`. The first request takes a short Redis lock and stores the upstream response when the status is below 500. A concurrent duplicate waits briefly, then returns `409` with outcome `IDEMPOTENCY_CONFLICT` if the first request is still running. If Redis is unavailable, the gateway returns `503` (outcome `POLICY_ERROR`). Requests without the header are processed normally.
 6. **Proxy:** Build the upstream URL from `targetBaseUrl`, `targetPathPrefix`, the unmatched remainder of the request path, and the query string. Remove hop-by-hop headers. Apply `REQUEST` header rules (`ADD` replaces the value; `REMOVE` deletes it). Send the request with the route timeout (default 30000 ms if unset). Redirects are not followed.
 7. **Response:** Copy upstream headers, drop hop-by-hop headers, apply `RESPONSE` header rules, add rate limit headers (`X-RateLimit-Limit`, `X-RateLimit-Remaining`) when a limit is set, and set `X-Correlation-ID`.
 8. **Errors:** Timeout gives `504` (`UPSTREAM_TIMEOUT`). Connection or I/O failure gives `502` (`UPSTREAM_ERROR`). Error bodies are JSON with status, message, correlation ID, and timestamp.
@@ -394,21 +397,23 @@ In development, Vite proxies these prefixes to `localhost:8081`, `8080`, and `80
 | `/analytics/requests` | Usage explorer | Paginated events with filters; links to request details. |
 | `/analytics/requests/:eventId` | Request details | Full details of one access event. |
 | `/services` | Services | Live health of gateway, management, and analytics services. |
+| `/organizations` | Organizations | Platform admin only. Create, edit, activate, suspend, delete organizations and manage their tenant administrator. |
 
 ### Auth and session behavior
 
-- Login calls the management login API and keeps the JWT and user data in React memory only.
+- Login calls the management login API and keeps the JWT and user data in React state.
+- The session is also saved in `sessionStorage` under `gatekeeper-auth`, including the token expiry time. A full page reload or direct URL load keeps the user signed in for the same browser tab.
 - The Axios client adds the `Authorization: Bearer <token>` header.
 - A `401` response triggers logout and clears the session.
-- Because the token is not persisted, a full page reload or a direct URL load logs the user out. In-app navigation keeps the session.
+- Sign out (or an expired token) removes `gatekeeper-auth` from `sessionStorage`.
 - `ProtectedRoute` redirects unauthenticated users to `/sign-in`.
 
 ### Role-specific UI
 
 - `TENANT_ADMIN` sees tenant overview, route management, tenant analytics, usage explorer, request details, and services.
 - `PLATFORM_ADMIN` sees platform overview, aggregated analytics, usage explorer, request details, and services. Route registry shows a permission message instead of tenant routes.
-- The sidebar shows Workspace links (Overview, API Routes, Analytics, Services), a dark-mode button, the signed-in user, and a sign-out button.
-- Platform administration (organizations and tenant admins) is available through the management API. The frontend does not currently include a platform organization management page.
+- The sidebar shows Workspace links (Overview, API Routes, Analytics, Services), a dark-mode button, the signed-in user, and a sign-out button. Platform admins also see the Organizations link.
+- Platform administration (organizations and tenant admins) is available in the frontend at `/organizations`. The page supports create, edit, activate, suspend, delete organization, and create, update, delete tenant administrator. Tenant admins who open the URL see a permission message.
 
 ### UI behavior and styles
 
@@ -672,7 +677,7 @@ The E2E flow checks:
 - Services health for all three services.
 - Real gateway request with correlation ID, then analytics polling until the event arrives.
 - Analytics overview, usage explorer filters, and request details.
-- Sign-out clears in-memory session.
+- Sign-out clears the saved session.
 - Platform admin overview and route permission error.
 - Unauthenticated API call returns `401`.
 
@@ -706,14 +711,16 @@ docker compose -f deployment/docker-compose.prod.yml --env-file deployment/.env 
 | Symptom | Cause and fix |
 |---|---|
 | `pathPattern must start with the tenant prefix /<slug>/` | The signed-in tenant admin belongs to a different organization. Use the tenant's own slug prefix, or sign in as the tenant admin of that organization. |
-| New route returns `404` through the gateway for a while | The gateway refreshes routes asynchronously from Kafka. Wait a few seconds and try again. Check that the route is active and the organization is `ACTIVE`. |
+| New route returns `404` through the gateway | The management service asks the gateway to refresh right after the change commits. If that call fails, Kafka refreshes it. Check that the route is active and the organization is `ACTIVE`, then check gateway logs. |
+| `409 Another active route already uses pathPattern ...` | Another active route in the same organization already uses that public path. Deactivate the other route or use a different path. |
 | Route exists but gateway returns `404` | Check the route is active, the organization is `ACTIVE`, and the request path matches `pathPattern`. |
 | Gateway returns `405` | The HTTP method is not in `allowedMethods`. The `Allow` header lists allowed methods. |
 | Gateway returns `429` | The `requestsPerMinute` limit was exceeded for the client IP. Check `Retry-After` and rate limit headers. |
 | Gateway returns `503` with rate limit unavailable | The gateway cannot reach Redis or Redis rejected the request. Check Redis health and password. |
 | `502` or `504` from the gateway | The upstream target is unreachable or did not respond within `responseTimeoutMs`. |
 | Tenant admin cannot sign in and sees `The organization is not active` | A platform admin must set the organization status to `ACTIVE`. |
-| Page reload logs the user out | The frontend keeps the JWT in memory only. Sign in again. |
+| Page reload logs the user out | The session is stored in `sessionStorage` per tab. If the token expired or the storage was cleared, sign in again. |
+| `409 A request with this Idempotency-Key is in progress` | The first request with the same `Idempotency-Key` is still running. Wait for its response, then retry with the same key. |
 | Duplicate route ID error | The route ID already exists in that organization. Choose another ID. |
 | Duplicate tenant admin error | Each organization allows only one tenant admin. Update the existing one. |
 | Analytics event missing | Kafka delivery is asynchronous. Wait a few seconds. Check gateway logs for publishing errors and analytics logs for consumer errors. |
@@ -736,7 +743,7 @@ More detailed runbooks:
 - Tenant isolation is enforced in the management API by organization ownership and in analytics by the JWT `organizationId` claim.
 - Public self-registration is not available.
 - System accounts are seeded by Flyway. In production, `GATEKEEPER_BOOTSTRAP_ROTATE_CREDENTIALS=true` rotates the seeded platform admin and gateway service passwords from environment variables at startup.
-- Tenant admins are created by a platform admin through the organization management API.
+- Tenant admins are created by a platform admin from the Organizations page in the frontend or through the organization management API.
 - This README intentionally contains no login credentials.
 
 ### Account lifecycle
@@ -749,13 +756,65 @@ More detailed runbooks:
 
 ---
 
+---
+
+## Presentation guide
+
+### One-line pitch
+
+Gatekeeper is a self-hosted API gateway and control plane. A platform team creates organizations, gives each organization its own admin, and lets that admin publish API routes. The gateway serves those routes with rate limiting, header rules, POST idempotency, and live usage analytics.
+
+### Problem it solves
+
+Teams that expose several internal services need one place to:
+
+- decide which public paths are open,
+- send each path to the right service,
+- protect services from too much traffic and from repeated POST requests,
+- see who called what and how fast it replied,
+- keep each customer (tenant) separate.
+
+Gatekeeper does all of this in one small stack.
+
+### What makes it unique — talk points
+
+1. **Control plane and data plane are separate.** The management service stores routes, versions, users, and audit records in MySQL. The gateway only reads active routes and serves traffic. A route change is applied at once, and Kafka also broadcasts it as a fallback.
+2. **Every route change is versioned and audited.** Create, edit, activate, deactivate, and delete all make a numbered configuration version with a JSON snapshot. Audit records show who did what and how long it took.
+3. **Multi-tenant by design.** Each organization has its own slug, routes, tenant admin, and analytics scope. Routes must start with `/<org-slug>/`. Tenant tokens carry the organization ID, and the gateway tags every access event with that ID.
+4. **Policy runs inside the gateway.** Rate limiting uses an atomic Redis script per route and client IP. Header add/remove rules work on requests and responses. POST idempotency uses Redis to replay the first response for the same `Idempotency-Key`.
+5. **Every request becomes an event.** The gateway publishes an access event to Kafka for every request, including errors. The analytics service stores events in MongoDB and serves summary, time-series, route breakdown, status-code, and usage explorer views.
+6. **Active route paths are protected.** Two active routes in one organization cannot share a path, so traffic never goes to the wrong upstream by accident.
+7. **Operations are built in.** Health checks for all services, a service health page, correlation IDs on every request and response, JSON error bodies, soft delete for organizations and routes, and a production compose file with internal networking and secrets from environment variables.
+
+### Simple 5-minute demo flow
+
+1. Sign in as platform admin. Open **Organizations**. Show the organization list.
+2. Create a new organization. It starts as `PENDING`.
+3. Open **Tenant admin** for that organization, create the account, then set the organization to `ACTIVE`.
+4. Sign out. Sign in as the new tenant admin. Create a route with a public path under the organization slug.
+5. Call the gateway path. Show the `X-Correlation-ID` header and the upstream response.
+6. Open **Analytics** and **Usage explorer**. Show the request event with route, status, latency, and correlation ID.
+7. Back as tenant admin, try to create a second active route with the same path. Show the `409` message.
+8. Sign in as platform admin again. Open **Organizations** to show status control and tenant admin management.
+
+### Roles in one sentence each
+
+- **PLATFORM_ADMIN** runs the platform: creates organizations, manages their tenant admins, and sees aggregated analytics across organizations.
+- **TENANT_ADMIN** runs one organization: creates and edits routes, controls their state, and views that organization's analytics.
+- **GATEWAY_SERVICE** is an internal machine account: the gateway uses it to fetch active routes from the management service. People do not sign in with it.
+
+### If someone asks "why not just use an existing gateway?"
+
+Say: "Existing gateways are strong at proxying. Gatekeeper shows the full control loop in one readable stack: tenant-aware route management, version history, audit records, rate limiting, idempotency, Kafka event delivery, and analytics. It is built to explain and demonstrate how an API control plane works end to end."
+
+---
+
 ## Known limits
 
-- Route idempotency is stored and passed to the gateway, but POST idempotency enforcement is a placeholder in the gateway.
-- There is no frontend page for platform organization and tenant admin management; use the platform API.
 - Each organization has exactly one tenant admin.
-- The frontend session is in memory only; a full reload signs the user out.
-- The gateway route refresh depends on Kafka event delivery; it is asynchronous.
+- The gateway route refresh calls the gateway directly first and uses Kafka as a fallback. If both fail, the gateway keeps the previous route set until the next event or restart.
+- POST idempotency uses Redis and keeps responses for 24 hours. Keys are scoped per route and organization. The same key with a different request body is not rejected.
+- Platform organization management is available only to `PLATFORM_ADMIN`. Tenant admins can view and rename their own organization through the tenant API, but there is no page for it yet.
 - Access events are stored without expiry policies beyond MongoDB volume management.
 - The development `compose.yaml` has no authentication on Redis, Kafka, or MongoDB.
 

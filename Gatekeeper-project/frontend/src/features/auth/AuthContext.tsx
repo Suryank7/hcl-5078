@@ -24,16 +24,63 @@ interface AuthContextValue {
   logout: () => void
 }
 
+interface StoredAuth {
+  token: string
+  username: string
+  role: string
+  organizationId: number | null
+  expiresAt: number | null
+}
+
+const AUTH_STORAGE_KEY = 'gatekeeper-auth'
+
+function readStoredAuth(): StoredAuth | null {
+  try {
+    if (typeof window === 'undefined') return null
+    const raw = window.sessionStorage.getItem(AUTH_STORAGE_KEY)
+    if (!raw) return null
+    const stored = JSON.parse(raw) as StoredAuth
+    if (!stored || !stored.token || !stored.username || !stored.role) return null
+    if (
+      stored.expiresAt !== null &&
+      stored.expiresAt !== undefined &&
+      Date.now() >= stored.expiresAt
+    ) {
+      window.sessionStorage.removeItem(AUTH_STORAGE_KEY)
+      return null
+    }
+    return stored
+  } catch {
+    return null
+  }
+}
+
+function saveStoredAuth(stored: StoredAuth | null) {
+  try {
+    if (typeof window === 'undefined') return
+    if (stored) {
+      window.sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(stored))
+    } else {
+      window.sessionStorage.removeItem(AUTH_STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage failures; the session still works in memory.
+  }
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(null)
-  const [user, setUser] = useState<AuthUser | null>(null)
+  const [session, setSession] = useState<StoredAuth | null>(() => {
+    const stored = readStoredAuth()
+    setAuthToken(stored?.token ?? null)
+    return stored
+  })
 
   const logout = useCallback(() => {
     setAuthToken(null)
-    setToken(null)
-    setUser(null)
+    saveStoredAuth(null)
+    setSession(null)
   }, [])
 
   useEffect(() => {
@@ -48,14 +95,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!data || !data.token) {
       throw new Error('Malformed login response')
     }
-    setAuthToken(data.token)
-    setToken(data.token)
-    setUser({
+    const next: StoredAuth = {
+      token: data.token,
       username,
       role: data.role,
       organizationId: data.organizationId,
-    })
+      expiresAt:
+        typeof data.expiresInSeconds === 'number' && data.expiresInSeconds > 0
+          ? Date.now() + data.expiresInSeconds * 1000
+          : null,
+    }
+    setAuthToken(next.token)
+    saveStoredAuth(next)
+    setSession(next)
   }, [])
+
+  const user = useMemo<AuthUser | null>(
+    () =>
+      session
+        ? {
+            username: session.username,
+            role: session.role,
+            organizationId: session.organizationId,
+          }
+        : null,
+    [session],
+  )
+
+  const token = session?.token ?? null
 
   const value = useMemo<AuthContextValue>(
     () => ({

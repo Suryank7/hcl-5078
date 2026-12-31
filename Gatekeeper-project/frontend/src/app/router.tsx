@@ -11,6 +11,7 @@ import { AnalyticsOverviewPage } from '../pages/analytics/AnalyticsOverviewPage'
 import { UsageExplorerPage } from '../pages/analytics/UsageExplorerPage'
 import { RequestDetailsPage } from '../pages/analytics/RequestDetailsPage'
 import { ServicesPage } from '../pages/services/ServicesPage'
+import { OrganizationsPage } from '../pages/organizations/OrganizationsPage'
 
 export const router = createBrowserRouter([
   { path: '/sign-in', element: <SignInPage /> },
@@ -31,6 +32,7 @@ export const router = createBrowserRouter([
           { path: 'analytics/requests', element: <UsageExplorerPage /> },
           { path: 'analytics/requests/:eventId', element: <RequestDetailsPage /> },
           { path: 'services', element: <ServicesPage /> },
+          { path: 'organizations', element: <OrganizationsPage /> },
         ],
       },
     ],

@@ -25,7 +25,7 @@ public class GatewayConfigurationLoader implements ApplicationRunner {
         refresh();
     }
 
-    public void refresh() {
+    public synchronized void refresh() {
         List<GatewayRoute> routes = managementApiClient.fetchActiveRoutes();
 
         routeRegistry.replaceAll(routes);

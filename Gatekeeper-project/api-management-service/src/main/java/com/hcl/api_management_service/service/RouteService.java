@@ -66,6 +66,10 @@ public class RouteService {
             throw new ApiException(HttpStatus.CONFLICT, "Route ID already exists for this organization");
         }
 
+        if(request.isActive()) {
+            ensureUniqueActivePath(organization.getId(), request.getPathPattern(), null);
+        }
+
         long nextVersion = versionRepository
                 .findAllByOrganizationIdAndRouteIdOrderByVersionNumberDesc(organization.getId(), request.getRouteId())
                 .stream()
@@ -117,6 +121,10 @@ public class RouteService {
 
         validate(request, organization);
 
+        if(request.isActive()) {
+            ensureUniqueActivePath(organization.getId(), request.getPathPattern(), route.getId());
+        }
+
         route.setConfigurationVersion(route.getConfigurationVersion() + 1);
 
         apply(route, request);
@@ -139,6 +147,11 @@ public class RouteService {
 
         Organization organization = tenantContext.getOrganization();
         ApiRoute route = getOwnedRoute(id, organization.getId());
+
+        if(request.getActive()) {
+            ensureUniqueActivePath(organization.getId(), route.getPathPattern(), route.getId());
+        }
+
         route.setActive(request.getActive());
         route.setConfigurationVersion(route.getConfigurationVersion() + 1);
         route.setUpdatedAt(LocalDateTime.now());
@@ -199,6 +212,18 @@ public class RouteService {
     private ApiRoute getOwnedRoute(Long id, Long organizationId) {
         return apiRouteRepository.findByIdAndOrganizationId(id, organizationId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Route not found"));
+    }
+
+    private void ensureUniqueActivePath(Long organizationId, String pathPattern, Long currentRouteId) {
+        List<ApiRoute> activeRoutes = apiRouteRepository
+                .findAllByOrganizationIdAndPathPatternAndActiveTrue(organizationId, pathPattern);
+
+        for(ApiRoute other : activeRoutes) {
+            if(currentRouteId == null || !other.getId().equals(currentRouteId)) {
+                throw new ApiException(HttpStatus.CONFLICT,
+                        "Another active route already uses pathPattern " + pathPattern);
+            }
+        }
     }
 
     private void apply(ApiRoute route, RouteRequest request) {

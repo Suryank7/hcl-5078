@@ -1,5 +1,6 @@
 package com.hcl.smart_gateway_service.service;
 
+import com.hcl.smart_gateway_service.dto.responseDto.CachedResponse;
 import com.hcl.smart_gateway_service.dto.responseDto.CompiledRoute;
 import com.hcl.smart_gateway_service.dto.responseDto.GatewayErrorResponse;
 import com.hcl.smart_gateway_service.dto.responseDto.GatewayRoute;
@@ -27,6 +28,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,15 +55,18 @@ public class GatewayService {
     private final RouteRegistry routeRegistry;
     private final ObjectMapper objectMapper;
     private final RateLimitService rateLimitService;
+    private final IdempotencyService idempotencyService;
     private final AccessEventPublisher accessEventPublisher;
     private final HttpClient httpClient;
 
     public GatewayService(RouteRegistry routeRegistry, ObjectMapper objectMapper,
                           RateLimitService rateLimitService,
+                          IdempotencyService idempotencyService,
                           AccessEventPublisher accessEventPublisher) {
         this.routeRegistry = routeRegistry;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
+        this.idempotencyService = idempotencyService;
         this.accessEventPublisher = accessEventPublisher;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
@@ -118,9 +123,61 @@ public class GatewayService {
                             correlationId, policyHeaders));
         }
 
-        // Idempotency Check
+        // Idempotency check for POST requests with an Idempotency-Key header.
+        String idempotencyKey = null;
+        boolean idempotencyLockHeld = false;
+
         if (route.isIdempotencyEnabled() && "POST".equals(request.getMethod())) {
-            //idempotencyService.
+            String header = request.getHeader("Idempotency-Key");
+            if (header != null && !header.trim().isEmpty()) {
+                idempotencyKey = header.trim();
+                try {
+                    CachedResponse cached = null;
+                    for (int attempt = 0; attempt < 30; attempt++) {
+                        cached = idempotencyService.find(route, idempotencyKey);
+                        if (cached != null) {
+                            break;
+                        }
+                        if (idempotencyService.tryLock(route, idempotencyKey)) {
+                            idempotencyLockHeld = true;
+                            break;
+                        }
+                        try {
+                            Thread.sleep(100);
+                        }
+                        catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            return finish(route, rateLimit, request, correlationId, startedAt,
+                                    "POLICY_ERROR", HttpStatus.SERVICE_UNAVAILABLE.value(), false,
+                                    null, null,
+                                    error(HttpStatus.SERVICE_UNAVAILABLE,
+                                            "Idempotency check was interrupted",
+                                            correlationId, policyHeaders));
+                        }
+                    }
+
+                    if (cached != null) {
+                        return finish(route, rateLimit, request, correlationId, startedAt,
+                                "IDEMPOTENT_REPLAY", cached.getStatus(), false, null, null,
+                                cachedResponse(cached, policyHeaders, correlationId));
+                    }
+
+                    if (!idempotencyLockHeld) {
+                        return finish(route, rateLimit, request, correlationId, startedAt,
+                                "IDEMPOTENCY_CONFLICT", HttpStatus.CONFLICT.value(), false,
+                                null, null,
+                                error(HttpStatus.CONFLICT,
+                                        "A request with this Idempotency-Key is in progress",
+                                        correlationId, policyHeaders));
+                    }
+                }
+                catch (GatewayPolicyException exception) {
+                    return finish(route, rateLimit, request, correlationId, startedAt,
+                            "POLICY_ERROR", exception.getStatus().value(), false, null, null,
+                            error(exception.getStatus(), exception.getMessage(),
+                                    correlationId, policyHeaders));
+                }
+            }
         }
 
         try {
@@ -132,6 +189,12 @@ public class GatewayService {
 
             HttpHeaders responseHeaders = responseHeaders(targetResponse, route, policyHeaders,
                     correlationId);
+
+            if (idempotencyKey != null && targetResponse.statusCode() < 500) {
+                idempotencyService.store(route, idempotencyKey,
+                        cachedResponse(targetResponse.statusCode(), responseHeaders,
+                                targetResponse.body()));
+            }
 
             String outcome = "SUCCESS";
             return finish(route, rateLimit, request, correlationId, startedAt, outcome,
@@ -156,6 +219,56 @@ public class GatewayService {
                     error(HttpStatus.BAD_GATEWAY, "Target service is unavailable",
                             correlationId, policyHeaders));
         }
+        finally {
+            if (idempotencyLockHeld && idempotencyKey != null) {
+                idempotencyService.releaseLock(route, idempotencyKey);
+            }
+        }
+    }
+
+    private CachedResponse cachedResponse(int status, HttpHeaders headers, byte[] body) {
+        Map<String, List<String>> storedHeaders = new LinkedHashMap<String, List<String>>();
+
+        headers.forEach((name, values) -> {
+            String lowerName = name.toLowerCase(Locale.ENGLISH);
+
+            if (RESPONSE_HOP_BY_HOP_HEADERS.contains(lowerName)
+                    || "content-length".equals(lowerName)
+                    || "x-correlation-id".equals(lowerName)) {
+                return;
+            }
+
+            storedHeaders.put(name, new ArrayList<String>(values));
+        });
+
+        return new CachedResponse(status, storedHeaders,
+                Base64.getEncoder().encodeToString(body == null ? new byte[0] : body));
+    }
+
+    private ResponseEntity<byte[]> cachedResponse(CachedResponse cached,
+                                                  HttpHeaders policyHeaders,
+                                                  String correlationId) {
+        HttpHeaders headers = new HttpHeaders();
+
+        if (cached.getHeaders() != null) {
+            cached.getHeaders().forEach((name, values) ->
+                    headers.addAll(name, new ArrayList<String>(values)));
+        }
+
+        headers.remove(HttpHeaders.CONTENT_LENGTH);
+        headers.remove(HttpHeaders.TRANSFER_ENCODING);
+        policyHeaders.forEach((name, values) ->
+                headers.put(name, new ArrayList<String>(values)));
+        headers.set("X-Correlation-ID", correlationId);
+        headers.set("X-Idempotency-Replayed", "true");
+
+        byte[] body = cached.getBody() == null
+                ? new byte[0]
+                : Base64.getDecoder().decode(cached.getBody());
+
+        return ResponseEntity.status(cached.getStatus())
+                .headers(headers)
+                .body(body);
     }
 
     private ResponseEntity<byte[]> finish(GatewayRoute route, RateLimitResult rateLimit,
