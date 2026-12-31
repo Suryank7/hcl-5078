@@ -86,6 +86,7 @@ function Dashboard() {
   // Add / Edit Employee Modal
   const [showEmpModal, setShowEmpModal] = useState(false);
   const [editingEmp, setEditingEmp] = useState(null);
+  const [viewingEmp, setViewingEmp] = useState(null);
   const [empForm, setEmpForm] = useState({ empId: '', empName: '', email: '', designation: '', stack: '', password: '' });
   const [empSaving, setEmpSaving] = useState(false);
 
@@ -224,6 +225,7 @@ function Dashboard() {
   };
 
   const openEditModal = (emp) => {
+    if (!emp || emp.empId !== employeeId) return;
     setEditingEmp(emp);
     setEmpForm({
       empId: emp.empId,
@@ -243,6 +245,9 @@ function Dashboard() {
     setNotice('');
     try {
       if (editingEmp) {
+        if (editingEmp.empId !== employeeId) {
+          throw new Error('You can update only your own profile.');
+        }
         const res = await fetch(`${API_BASE_URL}/v1/user/api/updatebyid/${encodeURIComponent(editingEmp.empId)}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -286,22 +291,6 @@ function Dashboard() {
       setErrorMsg(err.message || 'Could not save employee.');
     } finally {
       setEmpSaving(false);
-    }
-  };
-
-  const handleDeleteEmployee = async (emp) => {
-    if (!window.confirm(`Delete employee ${emp.empName} (ID: ${emp.empId})?`)) return;
-    setErrorMsg('');
-    setNotice('');
-    try {
-      const res = await fetch(`${API_BASE_URL}/v1/user/api/deletebyid/${encodeURIComponent(emp.empId)}`, {
-        method: 'DELETE'
-      });
-      if (!res.ok) throw new Error('Failed to delete employee');
-      setNotice(`Deleted ${emp.empName}.`);
-      await loadAllEmployees();
-    } catch (err) {
-      setErrorMsg(err.message || 'Could not delete employee.');
     }
   };
 
@@ -583,7 +572,7 @@ function Dashboard() {
                               className="hrms-pill-fill"
                               style={{
                                 height: `${Math.max(18, Math.round((g.count / maxStackCount) * 100))}%`,
-                                background: idx === 0 ? '#3b5bfd' : '#111827'
+                                background: g.color
                               }}
                             />
                           </div>
@@ -706,7 +695,7 @@ function Dashboard() {
                         <th>Designation</th>
                         <th>Stack</th>
                         <th>Email</th>
-                        <th>Actions</th>
+                        <th>Details</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -723,8 +712,7 @@ function Dashboard() {
                           <td><span className="hrms-tag">{emp.stack || 'General'}</span></td>
                           <td>{emp.email}</td>
                           <td>
-                            <button type="button" className="hrms-link-btn" onClick={() => openEditModal(emp)}>Edit</button>
-                            <button type="button" className="hrms-link-btn danger" onClick={() => handleDeleteEmployee(emp)}>Delete</button>
+                            <button type="button" className="hrms-link-btn" onClick={() => setViewingEmp(emp)}>View</button>
                           </td>
                         </tr>
                       ))}
@@ -845,7 +833,7 @@ function Dashboard() {
                           className="hrms-pill-fill"
                           style={{
                             height: `${Math.max(18, Math.round((g.count / maxStackCount) * 100))}%`,
-                            background: idx === 0 ? '#3b5bfd' : '#111827'
+                            background: g.color
                           }}
                         />
                       </div>
@@ -925,7 +913,7 @@ function Dashboard() {
                       <th>Designation</th>
                       <th>Stack</th>
                       <th>Email</th>
-                      <th>Actions</th>
+                      <th>Details</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -937,8 +925,7 @@ function Dashboard() {
                         <td><span className="hrms-tag">{emp.stack || 'General'}</span></td>
                         <td>{emp.email}</td>
                         <td>
-                          <button type="button" className="hrms-link-btn" onClick={() => openEditModal(emp)}>Edit</button>
-                          <button type="button" className="hrms-link-btn danger" onClick={() => handleDeleteEmployee(emp)}>Delete</button>
+                          <button type="button" className="hrms-link-btn" onClick={() => setViewingEmp(emp)}>View</button>
                         </td>
                       </tr>
                     ))}
@@ -1117,6 +1104,27 @@ function Dashboard() {
           </div>
         )}
       </div>
+
+      {/* Read-Only Employee Details Modal */}
+      {viewingEmp && (
+        <div className="hrms-modal-backdrop" onClick={() => setViewingEmp(null)}>
+          <div className="hrms-modal" onClick={(e) => e.stopPropagation()}>
+            <h3>Employee Details</h3>
+            <div className="hrms-modal-form">
+              <p><strong>Employee ID:</strong> #{viewingEmp.empId}</p>
+              <p><strong>Name:</strong> {viewingEmp.empName || '—'}</p>
+              <p><strong>Designation:</strong> {viewingEmp.designation || '—'}</p>
+              <p><strong>Tech stack:</strong> {viewingEmp.stack || 'General'}</p>
+              <p><strong>Email:</strong> {viewingEmp.email || '—'}</p>
+            </div>
+            <div className="hrms-modal-actions">
+              <button type="button" className="hrms-btn hrms-btn-primary" onClick={() => setViewingEmp(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit Employee Modal */}
       {showEmpModal && (

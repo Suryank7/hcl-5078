@@ -53,4 +53,9 @@ public class PayrollController {
     public ResponseEntity<List<Payroll>> getHistory(@PathVariable Long employeeId) {
         return ResponseEntity.ok(payrollService.getHistory(employeeId));
     }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> handleBadRequest(IllegalArgumentException e) {
+        return ResponseEntity.badRequest().body(e.getMessage());
+    }
 }
