@@ -78,6 +78,29 @@ docker compose down          # keep database data
 docker compose down -v       # also remove database data
 ```
 
+### Redeploy after code changes
+
+Run these steps from the project root:
+
+```bash
+docker compose up -d --build
+```
+
+Then check the result:
+
+```bash
+docker compose ps
+curl -s -o /dev/null -w "frontend:%{http_code}\n" http://localhost:${FRONTEND_PORT:-5173}/
+sleep 15
+curl -s "http://localhost:${GATEWAY_PORT:-8080}/v1/user/api/all"
+```
+
+Notes:
+- Use only `docker compose up -d --build`. Do not add `-v`, or you will erase the database data.
+- After a service restarts, the gateway can return `500` or `503` for about 40–60 seconds until Eureka updates its service list.
+- To rebuild one service only, run `docker compose up -d --build payroll` (or `frontend`, `gateway`, `attendance`).
+- Database schema changes use `ddl-auto=update`, so new columns and tables are added on startup. Back up important data before each deploy.
+
 ## 4. Run without Docker (local development)
 
 1. Start MySQL and create database `abeshclhrms`.
@@ -187,11 +210,25 @@ curl -X POST "$API/api/payroll/calculate-from-attendance?employeeId=9001&month=1
 curl "$API/api/payroll/history/9001"
 ```
 
-Expected: payroll record with total working days, present days, gross salary, and net salary. `presentDays` comes from the Attendance service.
+Expected: payroll record with total working days, present days, gross salary, and net salary. `presentDays` comes from the Attendance service. The default salary structure gives: gross = 45000 × (presentDays / totalWorkingDays), rounded half up to 2 decimals. PF and ESI are prorated by the same ratio. Net salary = gross − PF − ESI.
 
 To calculate with your own day counts, use `/api/payroll/calculate?employeeId=9001&month=12&year=2026&totalWorkingDays=23&presentDays=20`.
 
-### Step 8 — Update and delete an employee
+Payroll rules:
+- `earnedGross = monthlyGross × (presentDays / totalWorkingDays)`.
+- `pf` and `esi` are prorated by attendance from the salary structure.
+- `totalDeductions = pf + esi`. There is no second absent-day deduction. New records store `absentDeduction = 0`.
+- `netSalary = earnedGross − totalDeductions`.
+- If a payroll row already exists for the same employee, month, and year, the service updates it in place and keeps its ID. A new row is not created.
+- Bad input returns `400` with a clear message: working days must be greater than zero; present days cannot exceed working days; salary components and deductions cannot be negative; net salary cannot be negative.
+- Old payroll rows stay as they are. The new rules apply to new and recalculated rows only.
+
+### Step 8 — Update and delete an employee (API only)
+
+The UI no longer shows Edit and Delete buttons for other employees. It has a read-only **View** button. A logged-in employee can edit only their own profile with the top-right profile button.
+
+The API endpoints below still work for admin scripts and tests. They have no login token check, so do not expose them to untrusted users.
+
 
 ```bash
 curl -X PUT "$API/v1/user/api/updatebyid/9001" \
@@ -209,7 +246,18 @@ Delete also removes that employee's attendance rows, so it works when attendance
 2. Click **Create an employee account**, fill the form, and register.
 3. Sign in with the admission number and password.
 4. On the Dashboard, click **Check In**, then **Check Out**. The table shows the record.
-5. Open the Payroll tab. Fill the salary structure and save it, then calculate for a month.
+5. Employee tables show a read-only **View** button. Click it to see details. To edit your own profile, click your name at the top right.
+6. Open the Payroll tab. Fill the salary structure and save it, then calculate for a month.
+
+## 5.1 Duplicate payroll rows and database note
+
+The payroll table has no unique key on `(employee_id, month, year)`. Old data can contain duplicate rows for the same employee and month. The service now updates the newest matching row instead of adding a new one. If duplicates exist, the oldest rows stay unchanged. To remove an old duplicate, back up the database first, check the rows, then delete only the extra IDs:
+
+```sql
+docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e "SELECT id, employee_id, month, year, net_salary FROM payroll ORDER BY employee_id, year, month, id;"'
+```
+
+Do not add a unique key until all duplicate rows are removed.
 
 ## 6. API routes (through the gateway)
 
@@ -241,6 +289,8 @@ Delete also removes that employee's attendance rows, so it works when attendance
 | MySQL connection error | Wait for the MySQL health check. Check `docker compose logs mysql`. |
 | Payroll calculate fails | Confirm `ATTENDANCE-SERVICE` is UP in Eureka, the employee has a salary structure, and the month is 1–12. |
 
-## 8. Design note
+## 8. Design notes
 
-Payroll calculation adds a new record each time it runs for the same employee and month. This matches the reference document, which lists duplicate rows as an open design decision.
+- Payroll recalculation updates the existing row for the same employee, month, and year. It does not add a new row. See section 5.1 for old duplicate data.
+- The frontend hides Edit and Delete actions on shared employee lists. This is a UI safeguard only. The backend has no token or role check yet. Any user who can reach the API can still call the update and delete endpoints directly. Add gateway or service authentication before a public deployment.
+- Login returns the employee profile and the browser stores it in `sessionStorage`. There is no server session.
