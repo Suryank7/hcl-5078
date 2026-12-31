@@ -36,7 +36,11 @@ public class AttendanceService {
             return "Attendance not marked: Employee information missing";
         }
 
-        long empId = attendance.getEmployee().getEmpId();
+        Long empIdValue = attendance.getEmployee().getEmpId();
+        if (empIdValue == null) {
+            return "Attendance not marked: Employee ID missing";
+        }
+        long empId = empIdValue;
 
         if (!employeeRepository.existsById(empId)) {
             return "Attendance not marked: Employee does not exist";
@@ -44,8 +48,16 @@ public class AttendanceService {
 
         LocalDate today = LocalDate.now();
 
-        if (attendanceRepository
-                .existsByEmployee_EmpIdAndAttendancedate(empId, today)) {
+        java.util.Optional<Attendance> existing =
+                attendanceRepository.findByEmployee_EmpIdAndAttendancedate(empId, today);
+
+        if (existing.isPresent()) {
+            Attendance record = existing.get();
+            if (attendance.getOutTime() != null && record.getOutTime() == null) {
+                record.setOutTime(attendance.getOutTime());
+                attendanceRepository.save(record);
+                return "Attendance updated successfully";
+            }
             return "Attendance already marked for today";
         }
 

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface AttendanceRepository
@@ -19,6 +20,15 @@ public interface AttendanceRepository
             long empId,
             LocalDate attendancedate
     );
+
+    // 1b. Fetch the attendance record for an employee on a date
+    Optional<Attendance> findByEmployee_EmpIdAndAttendancedate(
+            long empId,
+            LocalDate attendancedate
+    );
+
+    // 1c. Delete all attendance records for an employee
+    void deleteByEmployee_EmpId(long empId);
 
     // 2. Fetch all attendance records for an employee, newest first
     List<Attendance> findByEmployee_EmpIdOrderByAttendancedateDesc(

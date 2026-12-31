@@ -11,7 +11,7 @@ public class Employee {
 
     @Id
     @Column(name = "empid")
-    private long empId;
+    private Long empId;
 
     @Column(name = "emp_name")
     private String empName;
@@ -38,7 +38,7 @@ public class Employee {
     // Parameterized Constructor
 
     public Employee(
-            long empId,
+            Long empId,
             String empName,
             String stack,
             String designation,
@@ -53,11 +53,11 @@ public class Employee {
 
     // Getters and Setters
 
-    public long getEmpId() {
+    public Long getEmpId() {
         return empId;
     }
 
-    public void setEmpId(long empId) {
+    public void setEmpId(Long empId) {
         this.empId = empId;
     }
 

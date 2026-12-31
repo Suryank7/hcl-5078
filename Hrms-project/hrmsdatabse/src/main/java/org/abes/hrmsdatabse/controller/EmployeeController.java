@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/v1/user/api")
 public class EmployeeController {
@@ -20,6 +22,12 @@ public class EmployeeController {
     @GetMapping("/")
     public String msg() {
         return "Welcome to SpringBoot App Development";
+    }
+
+    // List all employees
+    @GetMapping("/all")
+    public List<Employee> getAllEmployees() {
+        return employeeService.getAllEmployees();
     }
 
     // Add new employee

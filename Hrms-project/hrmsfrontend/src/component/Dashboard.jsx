@@ -49,6 +49,16 @@ function getInitials(name = 'Employee') {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'E';
 }
 
+function getWorkingDaysInMonth(year, month) {
+  const daysInMonth = new Date(year, month, 0).getDate();
+  let count = 0;
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const weekday = new Date(year, month - 1, day).getDay();
+    if (weekday !== 0 && weekday !== 6) count += 1;
+  }
+  return count;
+}
+
 const CHART_COLORS = ['#3b5bfd', '#10b981', '#6366f1', '#111827', '#a3e635', '#f59e0b'];
 
 function Dashboard() {
@@ -80,9 +90,9 @@ function Dashboard() {
   const [empSaving, setEmpSaving] = useState(false);
 
   // Payroll state
-  const [salaryForm, setSalaryForm] = useState({ basicSalary: 30000, hra: 10000, otherAllowance: 5000, pf: 1800, esi: 0 });
+  const [salaryForm, setSalaryForm] = useState({ basicSalary: 0, hra: 0, otherAllowance: 0, pf: 0, esi: 0 });
   const [payrollHistory, setPayrollHistory] = useState([]);
-  const [workingDays, setWorkingDays] = useState(22);
+  const [workingDays, setWorkingDays] = useState(() => getWorkingDaysInMonth(new Date().getFullYear(), new Date().getMonth() + 1));
   const [payrollSaving, setPayrollSaving] = useState(false);
 
   const employeeId = employee?.empId;
@@ -90,7 +100,7 @@ function Dashboard() {
   const loadAllEmployees = useCallback(async () => {
     setEmployeesLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/v1/user/api/`);
+      const res = await fetch(`${API_BASE_URL}/v1/user/api/all`);
       if (res.ok) {
         const data = await res.json();
         setAllEmployees(Array.isArray(data) ? data : []);
@@ -106,7 +116,7 @@ function Dashboard() {
     if (!employeeId) return;
     setAttendanceLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/v1/user/attendance/by-employee/${encodeURIComponent(employeeId)}`);
+      const res = await fetch(`${API_BASE_URL}/v1/user/api/attendance/by-employee/${encodeURIComponent(employeeId)}`);
       if (res.ok) {
         const data = await res.json();
         setAttendance(Array.isArray(data) ? data : []);
@@ -122,7 +132,7 @@ function Dashboard() {
     if (!employeeId) return;
     try {
       const res = await fetch(
-        `${API_BASE_URL}/v1/user/attendance/employee/${encodeURIComponent(employeeId)}/monthly?month=${selectedMonth}&year=${selectedYear}`
+        `${API_BASE_URL}/v1/user/api/attendance/employee/${encodeURIComponent(employeeId)}/monthly?month=${selectedMonth}&year=${selectedYear}`
       );
       if (res.ok) {
         const data = await res.json();
@@ -170,6 +180,10 @@ function Dashboard() {
     loadPayrollData();
   }, [employeeId, loadAllEmployees, loadAttendance, loadMonthlyAttendance, loadPayrollData, navigate]);
 
+  useEffect(() => {
+    setWorkingDays(getWorkingDaysInMonth(selectedYear, selectedMonth));
+  }, [selectedMonth, selectedYear]);
+
   const handleMarkAttendance = async (actionType) => {
     setAttendanceAction(actionType);
     setErrorMsg('');
@@ -177,21 +191,22 @@ function Dashboard() {
     try {
       const now = new Date();
       const payload = {
-        empId: employeeId,
-        attendancedate: getLocalDateString(now),
-        status: 'PRESENT',
+        employee: { empId: employeeId },
         ...(actionType === 'checkin'
-          ? { checkInTime: getLocalTimeString(now) }
-          : { checkOutTime: getLocalTimeString(now) })
+          ? { inTime: getLocalTimeString(now), comment: 'Present' }
+          : { outTime: getLocalTimeString(now) })
       };
-      const res = await fetch(`${API_BASE_URL}/v1/user/attendance/markattendance`, {
+      const res = await fetch(`${API_BASE_URL}/v1/user/api/attendance/markattendance`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
+      const message = await res.text();
       if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || 'Failed to mark attendance');
+        throw new Error(message || 'Failed to mark attendance');
+      }
+      if (!/successfully|updated/i.test(message)) {
+        throw new Error(message || 'Failed to mark attendance');
       }
       setNotice(actionType === 'checkin' ? 'Checked in successfully!' : 'Checked out successfully!');
       await Promise.all([loadAttendance(), loadMonthlyAttendance()]);
@@ -232,6 +247,7 @@ function Dashboard() {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            empId: editingEmp.empId,
             empName: empForm.empName,
             email: empForm.email,
             designation: empForm.designation,
@@ -410,8 +426,8 @@ function Dashboard() {
     });
   }, [attendance, today]);
 
-  const presentCount = monthlySummary?.presentDays ?? attendance.filter((a) => a.status === 'PRESENT').length;
-  const totalTrackedDays = monthlySummary?.totalDays ?? Math.max(attendance.length, 1);
+  const presentCount = monthlySummary?.presentDays ?? attendance.length;
+  const totalTrackedDays = new Date(selectedYear, selectedMonth, 0).getDate();
   const attendanceRate = Math.min(100, Math.round((presentCount / Math.max(1, totalTrackedDays)) * 100));
 
   return (
@@ -474,11 +490,11 @@ function Dashboard() {
               type="button"
               className="hrms-btn hrms-btn-outline"
               disabled={Boolean(attendanceAction)}
-              onClick={() => handleMarkAttendance(todayAttendance?.checkInTime && !todayAttendance?.checkOutTime ? 'checkout' : 'checkin')}
+              onClick={() => handleMarkAttendance(todayAttendance?.inTime && !todayAttendance?.outTime ? 'checkout' : 'checkin')}
             >
               {attendanceAction
                 ? 'Saving...'
-                : todayAttendance?.checkInTime && !todayAttendance?.checkOutTime
+                : todayAttendance?.inTime && !todayAttendance?.outTime
                 ? 'Check Out'
                 : 'Check In'}
             </button>
@@ -533,14 +549,14 @@ function Dashboard() {
                   <span className="hrms-kpi-label">Today&apos;s Status</span>
                   <div className="hrms-kpi-row">
                     <strong className="hrms-kpi-sm">
-                      {todayAttendance?.checkOutTime
+                      {todayAttendance?.outTime
                         ? 'Checked Out'
-                        : todayAttendance?.checkInTime
+                        : todayAttendance?.inTime
                         ? 'Checked In'
                         : 'Not Marked'}
                     </strong>
                     <span className="hrms-badge hrms-badge-blue">
-                      {todayAttendance?.checkInTime ? formatTime(todayAttendance.checkInTime) : 'Today'}
+                      {todayAttendance?.inTime ? formatTime(todayAttendance.inTime) : 'Today'}
                     </span>
                   </div>
                 </div>
@@ -632,47 +648,13 @@ function Dashboard() {
                 </div>
               </div>
 
-              {/* Payroll Area Chart & Satisfaction Gauge (Reference Image) */}
+              {/* Live Attendance Gauge */}
               <div className="hrms-charts-row">
                 <div className="hrms-card">
                   <div className="hrms-card-head">
                     <div>
-                      <h3>Payroll Overview</h3>
-                      <p>Monthly payroll trend (INR)</p>
-                    </div>
-                    <span className="hrms-badge hrms-badge-blue">Jan – Dec</span>
-                  </div>
-                  <svg viewBox="0 0 400 130" className="hrms-area-svg">
-                    <defs>
-                      <linearGradient id="payrollGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#6366f1" stopOpacity="0.35" />
-                        <stop offset="100%" stopColor="#6366f1" stopOpacity="0.02" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M0,90 C40,70 70,85 110,60 C150,35 190,65 230,45 C270,25 320,55 360,30 L400,40 L400,120 L0,120 Z"
-                      fill="url(#payrollGrad)"
-                    />
-                    <path
-                      d="M0,90 C40,70 70,85 110,60 C150,35 190,65 230,45 C270,25 320,55 360,30 L400,40"
-                      fill="none"
-                      stroke="#4f46e5"
-                      strokeWidth="3"
-                    />
-                    <circle cx="230" cy="45" r="5" fill="#3b5bfd" stroke="#ffffff" strokeWidth="2" />
-                  </svg>
-                  <div className="hrms-area-months">
-                    {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m) => (
-                      <span key={m}>{m}</span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="hrms-card">
-                  <div className="hrms-card-head">
-                    <div>
-                      <h3>Satisfaction &amp; Attendance</h3>
-                      <p>Live attendance rate gauge</p>
+                      <h3>Attendance Overview</h3>
+                      <p>Live attendance rate for {selectedMonth}/{selectedYear}</p>
                     </div>
                   </div>
                   <div className="hrms-gauge-wrap">
@@ -690,7 +672,7 @@ function Dashboard() {
                       <text x="80" y="74" textAnchor="middle" className="hrms-gauge-val">{attendanceRate}%</text>
                     </svg>
                     <p className="hrms-gauge-note">
-                      <strong>{presentCount}</strong> present days recorded out of <strong>{totalTrackedDays}</strong> tracked days.
+                      <strong>{presentCount}</strong> present days recorded out of <strong>{totalTrackedDays}</strong> days in the month.
                     </p>
                   </div>
                 </div>
@@ -822,20 +804,6 @@ function Dashboard() {
                     <span className="hrms-badge hrms-badge-green">Active</span>
                   </div>
                 </div>
-                <div className="hrms-card hrms-kpi">
-                  <span className="hrms-kpi-label">Avg. Working Hours</span>
-                  <div className="hrms-kpi-row">
-                    <strong>7.9 hrs</strong>
-                    <span className="hrms-badge hrms-badge-blue">Daily</span>
-                  </div>
-                </div>
-                <div className="hrms-card hrms-kpi">
-                  <span className="hrms-kpi-label">Employee Satisfaction</span>
-                  <div className="hrms-kpi-row">
-                    <strong>8.7 / 10</strong>
-                    <span className="hrms-badge hrms-badge-green">+0.6%</span>
-                  </div>
-                </div>
               </div>
 
               <div className="hrms-card">
@@ -845,19 +813,17 @@ function Dashboard() {
                     <p>Job level summary in your company</p>
                   </div>
                 </div>
-                <div className="hrms-wf-bars">
-                  {Array.from({ length: 24 }, (_, i) => (
-                    <span
-                      key={i}
-                      className="hrms-wf-bar"
-                      style={{ background: i < 8 ? '#a3e635' : i < 18 ? '#3b5bfd' : '#111827' }}
-                    />
-                  ))}
-                </div>
                 <div className="hrms-split-list" style={{ marginTop: 14 }}>
-                  <div className="hrms-split-item"><span>● Permanent</span><strong>{Math.max(1, Math.round(allEmployees.length * 0.78))}</strong></div>
-                  <div className="hrms-split-item"><span>● Contract</span><strong>{Math.round(allEmployees.length * 0.14)}</strong></div>
-                  <div className="hrms-split-item"><span>● Remote</span><strong>{Math.round(allEmployees.length * 0.08)}</strong></div>
+                  {stackGroups.length === 0 ? (
+                    <p className="hrms-muted">No employee data yet.</p>
+                  ) : (
+                    stackGroups.map((g) => (
+                      <div key={g.name} className="hrms-split-item">
+                        <span><span className="hrms-dot" style={{ background: g.color }} /> {g.name}</span>
+                        <strong>{g.count}</strong>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             </div>
@@ -892,23 +858,30 @@ function Dashboard() {
               <div className="hrms-card">
                 <div className="hrms-card-head">
                   <div>
-                    <h3>Project Status Overview</h3>
-                    <p>Department responsibility</p>
+                    <h3>Recent Payroll</h3>
+                    <p>Payroll records for this employee</p>
                   </div>
                 </div>
                 <table className="hrms-table">
                   <thead>
                     <tr>
-                      <th>Project</th>
-                      <th>Department</th>
-                      <th>Progress</th>
-                      <th>Status</th>
+                      <th>Month / Year</th>
+                      <th>Present Days</th>
+                      <th>Net Salary</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr><td>Portal Update</td><td>Engineering</td><td>85%</td><td><span className="hrms-badge hrms-badge-green">On Track</span></td></tr>
-                    <tr><td>Hiring Drive</td><td>HR</td><td>60%</td><td><span className="hrms-badge hrms-badge-blue">In Progress</span></td></tr>
-                    <tr><td>Payroll Sync</td><td>Finance</td><td>95%</td><td><span className="hrms-badge hrms-badge-green">On Track</span></td></tr>
+                    {payrollHistory.length === 0 ? (
+                      <tr><td colSpan="3" className="hrms-muted">No payroll records yet.</td></tr>
+                    ) : (
+                      payrollHistory.slice(0, 5).map((p) => (
+                        <tr key={p.id}>
+                          <td>{p.month}/{p.year}</td>
+                          <td>{p.presentDays}</td>
+                          <td>₹{Number(p.netSalary).toFixed(2)}</td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -1037,11 +1010,11 @@ function Dashboard() {
                     <tr><td colSpan="4" className="hrms-muted">No attendance records found.</td></tr>
                   ) : (
                     attendance.map((rec, idx) => (
-                      <tr key={rec.id || idx}>
+                      <tr key={rec.attendanceId || idx}>
                         <td>{formatDate(rec.attendancedate)}</td>
                         <td><span className="hrms-tag">{rec.status || 'PRESENT'}</span></td>
-                        <td>{formatTime(rec.checkInTime)}</td>
-                        <td>{formatTime(rec.checkOutTime)}</td>
+                        <td>{formatTime(rec.inTime)}</td>
+                        <td>{formatTime(rec.outTime)}</td>
                       </tr>
                     ))
                   )}
@@ -1093,9 +1066,13 @@ function Dashboard() {
                   <input type="number" className="hrms-input-sm" style={{ width: '100%' }} value={salaryForm.otherAllowance} onChange={(e) => setSalaryForm({ ...salaryForm, otherAllowance: e.target.value })} />
                 </div>
                 <div>
-                  <span className="hrms-kpi-label">PF / ESI</span>
+                  <span className="hrms-kpi-label">PF</span>
+                  <input type="number" className="hrms-input-sm" style={{ width: '100%' }} value={salaryForm.pf} onChange={(e) => setSalaryForm({ ...salaryForm, pf: e.target.value })} />
+                </div>
+                <div>
+                  <span className="hrms-kpi-label">ESI</span>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <input type="number" className="hrms-input-sm" style={{ width: '50%' }} value={salaryForm.pf} onChange={(e) => setSalaryForm({ ...salaryForm, pf: e.target.value })} />
+                    <input type="number" className="hrms-input-sm" style={{ width: '50%' }} value={salaryForm.esi} onChange={(e) => setSalaryForm({ ...salaryForm, esi: e.target.value })} />
                     <button type="submit" className="hrms-btn hrms-btn-outline" disabled={payrollSaving}>Save</button>
                   </div>
                 </div>

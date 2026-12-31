@@ -1,0 +1,49 @@
+# Environment files (keep secrets out of git)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Java / Maven build output
+target/
+**/target/
+*.class
+*.jar
+*.war
+*.original
+.mvn/wrapper/maven-wrapper.jar
+
+# Node / frontend build output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+dist-ssr/
+*.local
+
+# Logs and crash dumps
+*.log
+logs/
+replay_pid*.log
+hs_err_pid*.log
+
+# IDE and OS files
+.idea/
+**/.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+*.suo
+*.sw?
+.DS_Store
+Thumbs.db
+
+# IntelliJ / Maven generated
+.mvn/timing.properties
+dependency-reduced-pom.xml
+
+# OS archive junk
+__MACOSX/

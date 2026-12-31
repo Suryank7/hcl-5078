@@ -4,16 +4,22 @@ package org.abes.hrmsdatabse.service;
 import java.util.List;
 
 import org.abes.hrmsdatabse.model.Employee;
+import org.abes.hrmsdatabse.repository.AttendanceRepository;
 import org.abes.hrmsdatabse.repository.EmployeeRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
+    private final AttendanceRepository attendanceRepository;
 
-    public EmployeeService(EmployeeRepository employeeRepository) {
+    public EmployeeService(
+            EmployeeRepository employeeRepository,
+            AttendanceRepository attendanceRepository) {
         this.employeeRepository = employeeRepository;
+        this.attendanceRepository = attendanceRepository;
     }
 
     // Register a new employee
@@ -22,6 +28,10 @@ public class EmployeeService {
 
         if (emp == null) {
             return "Employee details are required";
+        }
+
+        if (emp.getEmpId() == null) {
+            return "Employee ID is required";
         }
 
         if (emp.getPassword() == null ||
@@ -93,9 +103,11 @@ public class EmployeeService {
 
     // Delete employee by ID
 
+    @Transactional
     public String deleteEmployeeById(long empId) {
 
         if (employeeRepository.existsById(empId)) {
+            attendanceRepository.deleteByEmployee_EmpId(empId);
             employeeRepository.deleteById(empId);
             return "Employee deleted successfully";
         }
