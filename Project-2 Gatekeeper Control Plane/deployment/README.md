@@ -11,6 +11,7 @@ proxy, and keeps MySQL, MongoDB, Kafka and Redis on an internal Docker network.
 - `docker/backend.Dockerfile` — multi-stage Spring Boot image (parameterized by `SERVICE`)
 - `docker/frontend.Dockerfile` — React build + unprivileged Nginx image
 - `nginx/nginx.conf` — SPA fallback, same-origin API reverse proxy, security headers, caching
+- `nginx/edge-api.conf` — optional public HTTPS API edge (TLS termination, HSTS, direct gateway proxy; service `api-edge`, profile `edge`)
 - `mongo/init.js` — MongoDB app user and `access_events` indexes
 - `scripts/` — env generation, backup, restore and secret scan helpers
 - `docs/` — deployment, security, backup/recovery and troubleshooting guides
@@ -35,6 +36,11 @@ curl -I http://127.0.0.1:8088/
 
 Only the frontend proxy port (`GATEKEEPER_HTTP_PORT`, default `8088`) is published to the host.
 Backend services and databases are reachable only on the internal Compose network.
+
+For a public HTTPS API endpoint, enable the optional edge with
+`--profile edge` and a certificate in `deployment/nginx/certs` (see
+`docs/DEPLOYMENT_GUIDE.md`, section 6a). The control-plane UI is not exposed on the edge.
+The gateway uses the real client IP from trusted proxies for rate limiting.
 
 See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for the full runbook,
 [docs/SECURITY_GUIDE.md](docs/SECURITY_GUIDE.md) for security operations,

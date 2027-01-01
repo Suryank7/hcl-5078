@@ -115,6 +115,42 @@ curl -s -X POST http://127.0.0.1:8088/backend/management/api/auth/login \
 
 Do not paste tokens or passwords into tickets, logs or reports.
 
+## 6a. Optional: public HTTPS API edge
+
+To give partners an HTTPS API endpoint, use either the optional `api-edge` service or the
+company's existing TLS load balancer.
+
+With the bundled `api-edge` service:
+
+```bash
+# Put the certificate and private key in deployment/nginx/certs (or set GATEKEEPER_TLS_CERT_DIR)
+# Files: fullchain.pem and privkey.pem. Do not commit certificates or keys.
+mkdir -p deployment/nginx/certs
+# copy fullchain.pem and privkey.pem into deployment/nginx/certs
+
+docker compose -f deployment/docker-compose.prod.yml --env-file deployment/.env --profile edge up -d api-edge
+curl -s https://<api-host>/health
+curl -s https://<api-host>/<organization-slug>/<route-path>
+```
+
+The edge serves only public gateway routes on HTTPS. It blocks `/internal/` and dotfiles,
+adds HSTS, and redirects HTTP to HTTPS. The control-plane UI stays on the internal frontend
+host. The gateway listens only on the internal network.
+
+With the company's own load balancer or reverse proxy:
+
+- terminate TLS at the load balancer and forward to the gateway over the private network;
+- send `X-Forwarded-For` (append the real client IP) and `X-Forwarded-Proto: https`;
+- if the load balancer address is outside private ranges, set
+  `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` in the `smart-gateway` service to a regex of
+  the trusted proxy IP addresses, so rate limiting uses the real client IP and not the
+  proxy IP;
+- block `/internal/` at the load balancer as well.
+
+Rate limiting uses the client IP derived from `X-Forwarded-For` only when the direct peer
+is a trusted proxy. A client cannot spoof the value through the bundled proxies because
+they append the real peer address.
+
 ## 7. Update application versions
 
 ```bash

@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { analyticsApi } from '../../api/client'
+import { organizationsApi } from '../../api/organizations.api'
 import { useAuth } from '../../features/auth/AuthContext'
 import { PageHeader } from '../../components/common/PageHeader'
 import { Breadcrumb } from '../../components/common/Breadcrumb'
@@ -61,7 +62,25 @@ export function UsageExplorerPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const isPlatform = user?.role === 'PLATFORM_ADMIN'
-  const orgId = user?.organizationId ?? null
+
+  const [selectedOrgId, setSelectedOrgId] = useState('')
+  const orgId = isPlatform
+    ? selectedOrgId
+      ? Number(selectedOrgId)
+      : null
+    : user?.organizationId ?? null
+
+  const orgsQuery = useQuery({
+    queryKey: ['organizations'],
+    queryFn: organizationsApi.list,
+    enabled: isPlatform,
+  })
+  const organizations = useMemo(() => orgsQuery.data ?? [], [orgsQuery.data])
+
+  useEffect(() => {
+    if (!isPlatform || selectedOrgId || organizations.length === 0) return
+    setSelectedOrgId(String(organizations[0]!.id))
+  }, [isPlatform, selectedOrgId, organizations])
 
   const [timeRange, setTimeRange] = useState('24h')
   const [anchor, setAnchor] = useState(() => Date.now())
@@ -100,6 +119,7 @@ export function UsageExplorerPage() {
         isPlatform,
       },
     ],
+    enabled: !isPlatform || orgId !== null,
     queryFn: async () => {
       const res = await analyticsApi.get<Page<AccessEvent>>('/api/analytics/requests', {
         params: {
@@ -167,6 +187,20 @@ export function UsageExplorerPage() {
         </Button>
       </div>
       <div className="usage-filter-grid">
+        {isPlatform && (
+          <Select
+            label="Organization"
+            value={selectedOrgId}
+            onChange={(e) => {
+              setSelectedOrgId(e.target.value)
+              setPage(0)
+            }}
+            options={organizations.map((org) => ({
+              value: String(org.id),
+              label: `${org.name} (${org.slug})`,
+            }))}
+          />
+        )}
         <TimeRangeMenu
           label="Time range"
           value={timeRange}
@@ -239,6 +273,46 @@ export function UsageExplorerPage() {
     </section>
   )
 
+  if (isPlatform && orgsQuery.isLoading) {
+    return (
+      <div className="page">
+        <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} actions={scopeBadge} />
+        <LoadingSkeleton rows={6} height={32} />
+      </div>
+    )
+  }
+
+  if (isPlatform && orgsQuery.isError) {
+    const orgsStatus =
+      (orgsQuery.error as { response?: { status?: number } } | null)?.response?.status ?? 0
+    const message =
+      orgsStatus === 403
+        ? 'You do not have permission to view organizations.'
+        : orgsStatus === 401
+          ? 'Sign in required to view usage data.'
+          : 'Failed to load organizations.'
+    return (
+      <div className="page">
+        <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} actions={scopeBadge} />
+        <ErrorAlert error={{ status: orgsStatus, message, errors: null, timestamp: new Date().toISOString() }} />
+      </div>
+    )
+  }
+
+  if (isPlatform && organizations.length === 0) {
+    return (
+      <div className="page">
+        <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} actions={scopeBadge} />
+        <Card>
+          <EmptyState
+            title="No organizations available"
+            message="Create an organization before viewing usage records."
+          />
+        </Card>
+      </div>
+    )
+  }
+
   if (query.isLoading) {
     return (
       <div className="page">
@@ -300,7 +374,13 @@ export function UsageExplorerPage() {
             rows={rows}
             keyField="eventId"
             caption="Request records"
-            onRowClick={(row) => navigate(`/analytics/requests/${row.eventId}`)}
+            onRowClick={(row) =>
+              navigate(
+                isPlatform
+                  ? `/analytics/requests/${row.eventId}?organizationId=${row.organizationId}`
+                  : `/analytics/requests/${row.eventId}`,
+              )
+            }
             columns={[
               {
                 key: 'occurredAt',

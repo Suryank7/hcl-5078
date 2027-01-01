@@ -63,9 +63,10 @@ Production checklist after any exposure:
 ## Network exposure
 
 Only the frontend Nginx proxy publishes a host port (`GATEKEEPER_HTTP_PORT`, default 8088).
-MySQL, MongoDB, Kafka, Redis and all three backend services have no `ports:` mapping and
-are attached only to the internal `internal` bridge network. Do not publish database or
-broker ports in production.
+The optional `api-edge` service (profile `edge`) additionally publishes the HTTPS API port
+(443) and HTTP redirect port (80). MySQL, MongoDB, Kafka, Redis and all three backend
+services have no `ports:` mapping and are attached only to the internal `internal` bridge
+network. Do not publish database or broker ports in production.
 
 The Nginx reverse proxy:
 
@@ -92,7 +93,17 @@ The Nginx reverse proxy:
 - JWT secret is shared HS256 across API Management and Analytics; asymmetric signing keys
   would allow tighter key separation in a larger deployment.
 - No refresh-token or server-side logout endpoint exists.
-- TLS termination is not included in this package; place the Nginx endpoint behind a TLS
-  reverse proxy or load balancer with valid certificates for non-local deployments.
+- The default stack serves HTTP on the private host port. Use the optional `api-edge`
+  service (`--profile edge`, config in `deployment/nginx/edge-api.conf`) or the company's
+  own TLS load balancer in front of the gateway for public partner traffic. The edge
+  service terminates TLS 1.2/1.3, adds HSTS, blocks `/internal/` and dotfiles, and proxies
+  only public gateway routes. The control-plane UI is not served on the public edge.
+- The gateway reads the client IP for rate limiting from `X-Forwarded-For` only when the
+  direct peer is a trusted proxy (`server.forward-headers-strategy=native` and Tomcat
+  `internal-proxies`, private ranges by default). For a load balancer outside those
+  ranges, set `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` to a regex of the proxy addresses
+  in the `smart-gateway` service. Never publish backend ports directly.
+- Caller identity for public partner routes (API keys or OAuth2) and company SSO with MFA
+  are not implemented yet; see Section 17 of the project report for the fix plan.
 - Docker secrets or an external secret manager should replace `.env` distribution on a
   shared production host.

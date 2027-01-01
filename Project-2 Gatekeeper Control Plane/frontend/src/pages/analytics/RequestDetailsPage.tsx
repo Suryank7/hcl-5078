@@ -1,7 +1,9 @@
-import { useParams, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo } from 'react'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { analyticsApi } from '../../api/client'
+import { organizationsApi } from '../../api/organizations.api'
 import { useAuth } from '../../features/auth/AuthContext'
 import { PageHeader } from '../../components/common/PageHeader'
 import { Breadcrumb } from '../../components/common/Breadcrumb'
@@ -11,6 +13,7 @@ import { EmptyState } from '../../components/common/EmptyState'
 import { LoadingSkeleton } from '../../components/common/LoadingSkeleton'
 import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { StatusPill } from '../../components/common/StatusPill'
+import { Select } from '../../components/common/Select'
 import type { AccessEvent } from '../../types/api'
 import {
   formatDateTime,
@@ -30,7 +33,36 @@ export function RequestDetailsPage() {
   const { eventId } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
-  const orgId = user?.organizationId ?? null
+  const isPlatform = user?.role === 'PLATFORM_ADMIN'
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchOrgId = searchParams.get('organizationId') ?? ''
+
+  const orgsQuery = useQuery({
+    queryKey: ['organizations'],
+    queryFn: organizationsApi.list,
+    enabled: isPlatform,
+  })
+  const organizations = useMemo(() => orgsQuery.data ?? [], [orgsQuery.data])
+
+  const selectOrganization = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value) next.set('organizationId', value)
+    else next.delete('organizationId')
+    setSearchParams(next, { replace: true })
+  }
+
+  useEffect(() => {
+    if (!isPlatform || searchOrgId || organizations.length === 0) return
+    selectOrganization(String(organizations[0]!.id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPlatform, searchOrgId, organizations])
+
+  const scopedOrgId = searchOrgId || (organizations[0] ? String(organizations[0].id) : '')
+  const orgId = isPlatform
+    ? scopedOrgId
+      ? Number(scopedOrgId)
+      : null
+    : user?.organizationId ?? null
 
   const query = useQuery({
     queryKey: ['analytics', 'request', eventId, orgId],
@@ -41,7 +73,7 @@ export function RequestDetailsPage() {
       )
       return res.data
     },
-    enabled: !!eventId,
+    enabled: !!eventId && (!isPlatform || orgId !== null),
   })
 
   const ax = query.error as { response?: { status?: number; data?: { message?: string } } } | null
@@ -61,12 +93,75 @@ export function RequestDetailsPage() {
   const title = 'Request details'
   const subtitle = 'Inspect the metadata associated with one gateway activity record.'
 
+  const scopePicker = isPlatform ? (
+    <section className="usage-filter-card" aria-label="Organization scope">
+      <div className="usage-filter-grid">
+        <Select
+          label="Organization"
+          value={scopedOrgId}
+          onChange={(e) => selectOrganization(e.target.value)}
+          options={organizations.map((org) => ({
+            value: String(org.id),
+            label: `${org.name} (${org.slug})`,
+          }))}
+        />
+      </div>
+    </section>
+  ) : null
+
   if (!eventId) {
     return (
       <div className="page">
         <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} />
+        {scopePicker}
         <Card>
           <EmptyState title="No event selected" message="Select an event from the usage explorer." />
+        </Card>
+      </div>
+    )
+  }
+
+  if (isPlatform && orgsQuery.isLoading) {
+    return (
+      <div className="page">
+        <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} />
+        <LoadingSkeleton rows={6} height={24} />
+      </div>
+    )
+  }
+
+  if (isPlatform && orgsQuery.isError) {
+    const orgsStatus =
+      (orgsQuery.error as { response?: { status?: number } } | null)?.response?.status ?? 0
+    return (
+      <div className="page">
+        <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} />
+        <ErrorAlert
+          error={{
+            status: orgsStatus,
+            message:
+              orgsStatus === 403
+                ? 'You do not have permission to view organizations.'
+                : orgsStatus === 401
+                  ? 'Sign in required to view this event.'
+                  : 'Failed to load organizations.',
+            errors: null,
+            timestamp: new Date().toISOString(),
+          }}
+        />
+      </div>
+    )
+  }
+
+  if (isPlatform && organizations.length === 0) {
+    return (
+      <div className="page">
+        <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} />
+        <Card>
+          <EmptyState
+            title="No organizations available"
+            message="Create an organization before viewing event details."
+          />
         </Card>
       </div>
     )
@@ -76,6 +171,7 @@ export function RequestDetailsPage() {
     return (
       <div className="page">
         <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} />
+        {scopePicker}
         <div className="identity-card identity-card--request">
           <LoadingSkeleton rows={2} height={20} />
         </div>
@@ -98,6 +194,7 @@ export function RequestDetailsPage() {
     return (
       <div className="page">
         <PageHeader title={title} subtitle={subtitle} breadcrumb={breadcrumb} />
+        {scopePicker}
         <ErrorAlert error={{ status: statusCode ?? 0, message, errors: null, timestamp: new Date().toISOString() }} />
         <div className="diagnostic-actions">
           <Button variant="secondary" onClick={() => navigate('/analytics/requests')}>
@@ -148,6 +245,8 @@ export function RequestDetailsPage() {
       />
 
       <span className="sr-only">Event details</span>
+
+      {scopePicker}
 
       <section className="identity-card identity-card--request" aria-label="Request record identity">
         <div className="identity-card__text">

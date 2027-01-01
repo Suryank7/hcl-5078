@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { UsageExplorerPage } from '../pages/analytics/UsageExplorerPage'
-import { analyticsApi } from '../api/client'
+import { analyticsApi, managementApi } from '../api/client'
 import { useAuth } from '../features/auth/AuthContext'
 
 vi.mock('../api/client', () => ({
@@ -52,6 +52,7 @@ const samplePage = {
 describe('UsageExplorerPage', () => {
   beforeEach(() => {
     vi.mocked(analyticsApi.get).mockReset()
+    vi.mocked(managementApi.get).mockReset()
     vi.mocked(useAuth).mockReturnValue({
       user: { username: 't', role: 'TENANT_ADMIN', organizationId: 7 },
       token: 'x',
@@ -128,20 +129,34 @@ describe('UsageExplorerPage', () => {
     await waitFor(() => expect(screen.getByText('e1')).toBeInTheDocument())
   })
 
-  test('platform admin passes organizationId', async () => {
+  test('platform admin selects an organization and passes its organizationId', async () => {
     vi.mocked(useAuth).mockReturnValue({
-      user: { username: 'p', role: 'PLATFORM_ADMIN', organizationId: 99 },
+      user: { username: 'p', role: 'PLATFORM_ADMIN', organizationId: null },
       token: 'x',
       isAuthenticated: true,
       login: vi.fn(),
       logout: vi.fn(),
     } as never)
+    vi.mocked(managementApi.get).mockResolvedValue({
+      data: [
+        { id: 5, name: 'Org Five', slug: 'org-five', status: 'ACTIVE' },
+        { id: 6, name: 'Org Six', slug: 'org-six', status: 'ACTIVE' },
+      ],
+    } as never)
     vi.mocked(analyticsApi.get).mockResolvedValue({ data: samplePage } as never)
     renderPage()
     await waitFor(() => expect(screen.getByText('e1')).toBeInTheDocument())
-    const calls = vi.mocked(analyticsApi.get).mock.calls
-    const first = calls.at(0) as [string, { params?: Record<string, unknown> }] | undefined
-    expect(first?.[1]?.params?.organizationId).toBe(99)
+    expect(screen.getByLabelText('Organization')).toBeInTheDocument()
+    let calls = vi.mocked(analyticsApi.get).mock.calls
+    let first = calls.at(0) as [string, { params?: Record<string, unknown> }] | undefined
+    expect(first?.[1]?.params?.organizationId).toBe(5)
+
+    fireEvent.change(screen.getByLabelText('Organization'), { target: { value: '6' } })
+    await waitFor(() => {
+      calls = vi.mocked(analyticsApi.get).mock.calls
+      const last = calls.at(-1) as [string, { params?: Record<string, unknown> }] | undefined
+      expect(last?.[1]?.params?.organizationId).toBe(6)
+    })
   })
 
   test('row click navigates to request details', async () => {

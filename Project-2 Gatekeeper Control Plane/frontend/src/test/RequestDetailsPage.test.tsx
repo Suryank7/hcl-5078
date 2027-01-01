@@ -4,7 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 import { RequestDetailsPage } from '../pages/analytics/RequestDetailsPage'
-import { analyticsApi } from '../api/client'
+import { analyticsApi, managementApi } from '../api/client'
 import { useAuth } from '../features/auth/AuthContext'
 
 vi.mock('../api/client', () => ({
@@ -22,6 +22,7 @@ vi.mock('../features/auth/AuthContext', () => ({
 describe('RequestDetailsPage', () => {
   beforeEach(() => {
     vi.mocked(analyticsApi.get).mockReset()
+    vi.mocked(managementApi.get).mockReset()
     vi.mocked(useAuth).mockReturnValue({
       user: { username: 't', role: 'TENANT_ADMIN', organizationId: 7 },
       token: 'x',
@@ -31,9 +32,9 @@ describe('RequestDetailsPage', () => {
     } as never)
   })
 
-  function renderPage(eventId?: string) {
+  function renderPage(eventId?: string, query = '') {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: 0 } } })
-    const initialPath = eventId ? `/analytics/requests/${eventId}` : '/analytics/requests'
+    const initialPath = eventId ? `/analytics/requests/${eventId}${query}` : '/analytics/requests'
     return render(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={[initialPath]}>
@@ -96,6 +97,47 @@ describe('RequestDetailsPage', () => {
     vi.mocked(analyticsApi.get).mockRejectedValue({ response: { status: 400, data: { message: 'Organization context is required' } } })
     renderPage('e1')
     await waitFor(() => expect(screen.getAllByText('Organization context is required to view this event.').length).toBeGreaterThan(0))
+  })
+
+  test('platform admin scopes the event query to the selected organization', async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { username: 'p', role: 'PLATFORM_ADMIN', organizationId: null },
+      token: 'x',
+      isAuthenticated: true,
+      login: vi.fn(),
+      logout: vi.fn(),
+    } as never)
+    vi.mocked(managementApi.get).mockResolvedValue({
+      data: [
+        { id: 5, name: 'Org Five', slug: 'org-five', status: 'ACTIVE' },
+        { id: 6, name: 'Org Six', slug: 'org-six', status: 'ACTIVE' },
+      ],
+    } as never)
+    vi.mocked(analyticsApi.get).mockResolvedValue({
+      data: {
+        eventId: 'e1',
+        occurredAt: '2026-01-01T00:00:00Z',
+        correlationId: 'c1',
+        organizationId: 6,
+        routeId: 'r1',
+        routeName: 'Route One',
+        configurationVersion: 1,
+        requestMethod: 'GET',
+        routePath: '/api/one',
+        responseStatus: 200,
+        outcome: 'SUCCESS',
+        rateLimited: false,
+        durationMs: 12,
+        rateLimitLimit: '100',
+        rateLimitRemaining: '99',
+      } as never,
+    } as never)
+    renderPage('e1', '?organizationId=6')
+    await waitFor(() => expect(screen.getByText('Event details')).toBeInTheDocument())
+    expect(screen.getByLabelText('Organization')).toHaveValue('6')
+    const calls = vi.mocked(analyticsApi.get).mock.calls
+    const first = calls.at(0) as [string, { params?: Record<string, unknown> }] | undefined
+    expect(first?.[1]?.params?.organizationId).toBe(6)
   })
 
   test('no event selected shows empty state', () => {
