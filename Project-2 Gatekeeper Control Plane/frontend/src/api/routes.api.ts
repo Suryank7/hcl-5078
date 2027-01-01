@@ -1,5 +1,5 @@
 import { managementApi } from './client'
-import type { RouteRequest, RouteResponse, RouteVersionResponse, AuditRecordResponse, RouteStatusRequest } from '../types/api'
+import type { RouteRequest, RouteResponse, RouteVersionResponse, AuditRecordResponse, RouteStatusRequest, TestConnectionResponse, ApiKeyResponse, ApiKeyCreatedResponse } from '../types/api'
 
 export const routesApi = {
   list: async (): Promise<RouteResponse[]> => {
@@ -24,6 +24,25 @@ export const routesApi = {
   },
   delete: async (id: number): Promise<void> => {
     await managementApi.delete(`/api/tenant/routes/${id}`)
+  },
+  testConnection: async (id: number): Promise<TestConnectionResponse> => {
+    const res = await managementApi.post<TestConnectionResponse>(
+      `/api/tenant/routes/${id}/test-connection`,
+    )
+    return res.data
+  },
+  listApiKeys: async (routeId?: string): Promise<ApiKeyResponse[]> => {
+    const res = await managementApi.get<ApiKeyResponse[]>('/api/tenant/api-keys', {
+      params: routeId ? { routeId } : undefined,
+    })
+    return res.data
+  },
+  createApiKey: async (body: { name: string; routeId: string }): Promise<ApiKeyCreatedResponse> => {
+    const res = await managementApi.post<ApiKeyCreatedResponse>('/api/tenant/api-keys', body)
+    return res.data
+  },
+  revokeApiKey: async (id: number): Promise<void> => {
+    await managementApi.delete(`/api/tenant/api-keys/${id}`)
   },
   versions: async (routeId: string): Promise<RouteVersionResponse[]> => {
     const res = await managementApi.get<RouteVersionResponse[]>(`/api/tenant/route-versions/${routeId}`)

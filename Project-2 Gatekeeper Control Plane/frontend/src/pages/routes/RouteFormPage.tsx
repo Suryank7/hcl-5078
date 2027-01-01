@@ -35,6 +35,7 @@ const schema = z.object({
   ),
   responseTimeoutMs: z.coerce.number().int().min(1),
   idempotencyEnabled: z.boolean(),
+  apiKeyRequired: z.boolean(),
   active: z.boolean(),
   allowedMethods: z.array(z.string()).min(1),
   headerRules: z.array(
@@ -90,6 +91,7 @@ export function RouteFormPage() {
       requestsPerMinute: null,
       responseTimeoutMs: 5000,
       idempotencyEnabled: false,
+      apiKeyRequired: false,
       active: true,
       allowedMethods: ['GET'],
       headerRules: [],
@@ -110,6 +112,7 @@ export function RouteFormPage() {
         requestsPerMinute: r.requestsPerMinute,
         responseTimeoutMs: r.responseTimeoutMs,
         idempotencyEnabled: r.idempotencyEnabled,
+        apiKeyRequired: r.apiKeyRequired,
         active: r.active,
         allowedMethods: r.allowedMethods,
         headerRules: r.headerRules.map((h) => ({
@@ -136,6 +139,7 @@ export function RouteFormPage() {
         requestsPerMinute: values.requestsPerMinute ?? null,
         responseTimeoutMs: values.responseTimeoutMs,
         idempotencyEnabled: values.idempotencyEnabled,
+        apiKeyRequired: values.apiKeyRequired,
         active: values.active,
         allowedMethods: values.allowedMethods,
         headerRules: values.headerRules.map((h) => ({
@@ -368,6 +372,19 @@ export function RouteFormPage() {
                     className="switch-row__input"
                     {...register('idempotencyEnabled')}
                   />
+                  <span className="switch-row__track" aria-hidden="true">
+                    <span className="switch-row__thumb" />
+                  </span>
+                </label>
+
+                <label className="switch-row">
+                  <span className="switch-row__text">
+                    <span className="switch-row__title">Require API key</span>
+                    <span className="switch-row__hint">
+                      Callers must send a valid X-API-Key header.
+                    </span>
+                  </span>
+                  <input type="checkbox" className="switch-row__input" {...register('apiKeyRequired')} />
                   <span className="switch-row__track" aria-hidden="true">
                     <span className="switch-row__thumb" />
                   </span>

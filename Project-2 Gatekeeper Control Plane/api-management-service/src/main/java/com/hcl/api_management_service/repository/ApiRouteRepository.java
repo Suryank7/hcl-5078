@@ -15,6 +15,8 @@ public interface ApiRouteRepository extends JpaRepository<ApiRoute, Long> {
 
     Optional<ApiRoute> findByIdAndOrganizationId(Long id, Long organizationId);
 
+    Optional<ApiRoute> findByOrganizationIdAndRouteId(Long organizationId, String routeId);
+
     List<ApiRoute> findAllByActiveTrueAndOrganizationStatus(OrganizationStatus status);
 
     List<ApiRoute> findAllByOrganizationIdAndPathPatternAndActiveTrue(Long organizationId, String pathPattern);

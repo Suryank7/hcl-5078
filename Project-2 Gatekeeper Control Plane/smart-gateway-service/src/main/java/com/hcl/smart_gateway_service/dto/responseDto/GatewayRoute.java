@@ -24,10 +24,13 @@ public class GatewayRoute {
     private Integer requestsPerMinute;
     private Integer responseTimeoutMs;
     private boolean idempotencyEnabled;
+    private boolean apiKeyRequired;
+    private String authMode;
     private boolean active;
     private Long configurationVersion;
     private Set<String> allowedMethods = new HashSet<String>();
     private List<HeaderRule> headerRules = new ArrayList<HeaderRule>();
+    private List<ApiKeyGrant> apiKeyGrants = new ArrayList<ApiKeyGrant>();
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -12,6 +12,9 @@ vi.mock('../api/routes.api', () => ({
   routesApi: {
     get: vi.fn(),
     versions: vi.fn(),
+    listApiKeys: vi.fn(),
+    createApiKey: vi.fn(),
+    revokeApiKey: vi.fn(),
   },
 }))
 
@@ -59,6 +62,9 @@ describe('RouteDetailsPage', () => {
   beforeEach(() => {
     vi.mocked(routesApi.get).mockReset()
     vi.mocked(routesApi.versions).mockReset()
+    vi.mocked(routesApi.listApiKeys).mockReset()
+    vi.mocked(routesApi.createApiKey).mockReset()
+    vi.mocked(routesApi.revokeApiKey).mockReset()
     vi.mocked(analyticsApi.get).mockReset()
     vi.mocked(useAuth).mockReturnValue({ user: { username: 't', role: 'TENANT_ADMIN', organizationId: 7 }, token: 'x', isAuthenticated: true, login: vi.fn(), logout: vi.fn() } as never)
   })
@@ -128,6 +134,18 @@ describe('RouteDetailsPage', () => {
     vi.mocked(routesApi.get).mockRejectedValue({ response: { status: 404, data: { message: 'not found' } } })
     renderPage()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Route not found.' })).toBeInTheDocument())
+  })
+
+  test('shows api key management when required', async () => {
+    vi.mocked(routesApi.get).mockResolvedValue({ ...sampleRoute, apiKeyRequired: true } as never)
+    vi.mocked(routesApi.versions).mockResolvedValue([] as never)
+    vi.mocked(routesApi.listApiKeys).mockResolvedValue([
+      { id: 1, name: 'partner', routeId: 'route-abc', keyPrefix: 'gk_abcd', createdAt: '2026-01-01T00:00:00', revokedAt: null },
+    ] as never)
+    renderPage()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'My Route' })).toBeInTheDocument(), { timeout: 5000 })
+    expect(screen.getByText('API key required')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('partner')).toBeInTheDocument())
   })
 
   test('forbidden state', async () => {

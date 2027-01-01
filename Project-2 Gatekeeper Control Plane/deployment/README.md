@@ -42,6 +42,13 @@ For a public HTTPS API endpoint, enable the optional edge with
 `docs/DEPLOYMENT_GUIDE.md`, section 6a). The control-plane UI is not exposed on the edge.
 The gateway uses the real client IP from trusted proxies for rate limiting.
 
+Upstream target policy defaults to `AUDIT` (logs only). Configure
+`GATEKEEPER_UPSTREAM_ALLOWED_HOSTS` (and optional `GATEKEEPER_UPSTREAM_ALLOWED_PORTS`),
+review the `upstream_policy_audit` / `gateway_upstream_policy_audit` logs, then switch
+`GATEKEEPER_UPSTREAM_POLICY_MODE` to `ENFORCE` (see `docs/DEPLOYMENT_GUIDE.md`, section 6b).
+`ENFORCE` requires a non-empty `GATEKEEPER_UPSTREAM_ALLOWED_HOSTS`; services fail to start
+when it is empty. Route details has a **Test connection** action to check a saved target.
+
 See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for the full runbook,
 [docs/SECURITY_GUIDE.md](docs/SECURITY_GUIDE.md) for security operations,
 [docs/BACKUP_AND_RECOVERY.md](docs/BACKUP_AND_RECOVERY.md) for backup and restore, and

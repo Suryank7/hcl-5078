@@ -5,7 +5,9 @@ import com.hcl.api_management_service.dto.requestDto.RouteRequest;
 import com.hcl.api_management_service.dto.requestDto.RouteStatusRequest;
 import com.hcl.api_management_service.dto.responseDto.AuditRecordResponse;
 import com.hcl.api_management_service.dto.responseDto.RouteResponse;
+import com.hcl.api_management_service.dto.responseDto.ApiKeyGrant;
 import com.hcl.api_management_service.dto.responseDto.RouteVersionResponse;
+import com.hcl.api_management_service.dto.responseDto.TestConnectionResponse;
 import com.hcl.api_management_service.entity.ApiRoute;
 import com.hcl.api_management_service.entity.ControllerPlaneAuditRecord;
 import com.hcl.api_management_service.entity.Organization;
@@ -13,9 +15,12 @@ import com.hcl.api_management_service.entity.OrganizationStatus;
 import com.hcl.api_management_service.entity.RouteConfigurationVersion;
 import com.hcl.api_management_service.entity.RouteHeaderRule;
 import com.hcl.api_management_service.exception.ApiException;
+import com.hcl.api_management_service.repository.ApiKeyRepository;
 import com.hcl.api_management_service.repository.ApiRouteRepository;
 import com.hcl.api_management_service.repository.ControlPlaneAuditRecordRepository;
 import com.hcl.api_management_service.repository.RouteConfigurationVersionRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,6 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -33,26 +43,34 @@ import java.util.Set;
 @Service
 public class RouteService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(RouteService.class);
+
     private final ApiRouteRepository apiRouteRepository;
+    private final ApiKeyRepository apiKeyRepository;
     private final RouteConfigurationVersionRepository versionRepository;
     private final ControlPlaneAuditRecordRepository auditRecordRepository;
     private final TenantContext tenantContext;
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
     private final GatewayConfigurationEventService configurationEventService;
+    private final UpstreamPolicy upstreamPolicy;
 
     public RouteService(ApiRouteRepository apiRouteRepository,
+                        ApiKeyRepository apiKeyRepository,
                         RouteConfigurationVersionRepository versionRepository,
                         ControlPlaneAuditRecordRepository auditRecordRepository, TenantContext tenantContext,
                         AuditService auditService, ObjectMapper objectMapper,
-                        GatewayConfigurationEventService configurationEventService) {
+                        GatewayConfigurationEventService configurationEventService,
+                        UpstreamPolicy upstreamPolicy) {
         this.apiRouteRepository = apiRouteRepository;
+        this.apiKeyRepository = apiKeyRepository;
         this.versionRepository = versionRepository;
         this.auditRecordRepository = auditRecordRepository;
         this.tenantContext = tenantContext;
         this.auditService = auditService;
         this.objectMapper = objectMapper;
         this.configurationEventService = configurationEventService;
+        this.upstreamPolicy = upstreamPolicy;
     }
 
     @Transactional
@@ -206,7 +224,27 @@ public class RouteService {
 
     @Transactional(readOnly = true)
     public List<RouteResponse> findAllActiveForGateway() {
-        return toResponses(apiRouteRepository.findAllByActiveTrueAndOrganizationStatus(OrganizationStatus.ACTIVE));
+        List<ApiRoute> routes = apiRouteRepository.findAllByActiveTrueAndOrganizationStatus(OrganizationStatus.ACTIVE);
+        List<RouteResponse> responses = toResponses(routes);
+        for(int i = 0; i < routes.size() && i < responses.size(); i++) {
+            ApiRoute route = routes.get(i);
+            RouteResponse response = responses.get(i);
+            List<ApiKeyGrant> grants = apiKeyRepository
+                    .findAllByOrganizationIdAndRouteIdAndRevokedAtIsNull(
+                            route.getOrganization().getId(), route.getRouteId())
+                    .stream()
+                    .map(key -> new ApiKeyGrant(key.getKeyHash(), key.getExpiresAt()))
+                    .toList();
+            response.setApiKeyGrants(grants);
+        }
+        return responses;
+    }
+
+    private String normalizeAuthMode(String requested, boolean apiKeyRequired) {
+        if (requested != null && !requested.isBlank()) {
+            return requested.trim().toUpperCase();
+        }
+        return apiKeyRequired ? "API_KEY" : "NONE";
     }
 
     private ApiRoute getOwnedRoute(Long id, Long organizationId) {
@@ -235,6 +273,8 @@ public class RouteService {
         route.setRequestsPerMinute(request.getRequestsPerMinute());
         route.setResponseTimeoutMs(request.getResponseTimeoutMs());
         route.setIdempotencyEnabled(request.isIdempotencyEnabled());
+        route.setApiKeyRequired(request.isApiKeyRequired());
+        route.setAuthMode(normalizeAuthMode(request.getAuthMode(), request.isApiKeyRequired()));
         route.setActive(request.isActive());
         route.setUpdatedAt(LocalDateTime.now());
         route.setAllowedMethods(normalizeMethods(request.getAllowedMethods()));
@@ -275,6 +315,8 @@ public class RouteService {
             throw new ApiException(HttpStatus.BAD_REQUEST,
                     "targetBaseUrl must be a valid HTTP or HTTPS URL");
         }
+
+        upstreamPolicy.validateTarget(request.getTargetBaseUrl());
 
         normalizeMethods(request.getAllowedMethods());
 
@@ -327,6 +369,89 @@ public class RouteService {
         for(ApiRoute route : routes) {
             response.add(RouteResponse.from(route));
         }
+        return response;
+    }
+
+    public TestConnectionResponse testConnection(Long id) {
+        long startedAt = System.nanoTime();
+
+        Organization organization = tenantContext.getOrganization();
+        ApiRoute route = getOwnedRoute(id, organization.getId());
+
+        String baseUrl = route.getTargetBaseUrl();
+        if (baseUrl.endsWith("/")) {
+            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
+        }
+        String prefix = route.getTargetPathPrefix() == null ? "" : route.getTargetPathPrefix();
+        URI uri;
+        try {
+            uri = URI.create(baseUrl + prefix);
+        }
+        catch(IllegalArgumentException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "targetBaseUrl must be a valid HTTP or HTTPS URL");
+        }
+
+        List<String> violations = upstreamPolicy.evaluate(uri);
+        if(!violations.isEmpty() && upstreamPolicy.isEnforce()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "targetBaseUrl is not allowed by upstream policy: "
+                            + String.join("; ", violations));
+        }
+        if(!violations.isEmpty()) {
+            LOGGER.warn("upstream_policy_audit target={} violations=\"{}\" mode=AUDIT action=would_block",
+                    uri, String.join("; ", violations));
+        }
+
+        int timeoutMs = route.getResponseTimeoutMs() == null ? 5000 : route.getResponseTimeoutMs();
+        if(timeoutMs < 100) {
+            timeoutMs = 100;
+        }
+
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(Math.min(timeoutMs, 5000)))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        HttpRequest request = HttpRequest.newBuilder(uri)
+                .timeout(Duration.ofMillis(timeoutMs))
+                .header("User-Agent", "Gatekeeper-Test-Connection")
+                .GET()
+                .build();
+
+        String policyMode = upstreamPolicy.isEnforce() ? "ENFORCE" : "AUDIT";
+        TestConnectionResponse response;
+        try {
+            HttpResponse<Void> targetResponse = client.send(request,
+                    HttpResponse.BodyHandlers.discarding());
+            long durationMs = (System.nanoTime() - startedAt) / 1_000_000;
+            response = new TestConnectionResponse(true, targetResponse.statusCode(),
+                    durationMs, "Upstream responded with HTTP " + targetResponse.statusCode(),
+                    violations, policyMode);
+        }
+        catch(HttpTimeoutException exception) {
+            long durationMs = (System.nanoTime() - startedAt) / 1_000_000;
+            response = new TestConnectionResponse(false, null, durationMs,
+                    "Upstream did not respond within " + timeoutMs + " ms",
+                    violations, policyMode);
+        }
+        catch(InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            long durationMs = (System.nanoTime() - startedAt) / 1_000_000;
+            response = new TestConnectionResponse(false, null, durationMs,
+                    "Test connection was interrupted", violations, policyMode);
+        }
+        catch(Exception exception) {
+            long durationMs = (System.nanoTime() - startedAt) / 1_000_000;
+            response = new TestConnectionResponse(false, null, durationMs,
+                    "Could not connect to upstream", violations, policyMode);
+        }
+
+        auditService.record(organization, "TEST_ROUTE_CONNECTION", "API_ROUTE",
+                route.getRouteId(), startedAt,
+                response.isReachable()
+                        ? "Upstream responded with HTTP " + response.getStatusCode()
+                        : response.getMessage());
+
         return response;
     }
 

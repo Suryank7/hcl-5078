@@ -33,6 +33,8 @@ public class ApiRoute {
     private Integer requestsPerMinute;
     private Integer responseTimeoutMs;
     private boolean idempotencyEnabled;
+    private boolean apiKeyRequired;
+    private String authMode = "NONE";
     private boolean active;
     private Long configurationVersion;
     private LocalDateTime createdAt;

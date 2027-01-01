@@ -23,13 +23,22 @@ public class RouteResponse {
     private Integer requestsPerMinute;
     private Integer responseTimeoutMs;
     private boolean idempotencyEnabled;
+    private boolean apiKeyRequired;
+    private String authMode;
     private boolean active;
     private Long configurationVersion;
     private Set<String> allowedMethods;
     private List<HeaderRuleResponse> headerRules;
+    private List<ApiKeyGrant> apiKeyGrants = new ArrayList<ApiKeyGrant>();
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+
+    public void setApiKeyGrants(List<ApiKeyGrant> apiKeyGrants) {
+        this.apiKeyGrants = apiKeyGrants == null
+                ? new ArrayList<ApiKeyGrant>()
+                : new ArrayList<ApiKeyGrant>(apiKeyGrants);
+    }
 
     public static RouteResponse from(ApiRoute route) {
         List<HeaderRuleResponse> rules = new ArrayList<HeaderRuleResponse>();
@@ -39,8 +48,9 @@ public class RouteResponse {
 
         return new RouteResponse(route.getId(), route.getOrganization().getId(), route.getRouteId(),
                 route.getName(), route.getPathPattern(), route.getTargetBaseUrl(), route.getTargetPathPrefix(),
-                route.getRequestsPerMinute(), route.getResponseTimeoutMs(), route.isIdempotencyEnabled(),
+                route.getRequestsPerMinute(), route.getResponseTimeoutMs(),         route.isIdempotencyEnabled(), route.isApiKeyRequired(),
+                route.getAuthMode() == null ? "NONE" : route.getAuthMode(),
                 route.isActive(), route.getConfigurationVersion(), route.getAllowedMethods(), rules,
-                route.getCreatedAt(), route.getUpdatedAt());
+                new ArrayList<ApiKeyGrant>(), route.getCreatedAt(), route.getUpdatedAt());
     }
 }

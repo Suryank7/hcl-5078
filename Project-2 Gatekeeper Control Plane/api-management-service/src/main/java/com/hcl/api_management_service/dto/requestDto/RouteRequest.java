@@ -41,6 +41,8 @@ public class RouteRequest {
     private Integer responseTimeoutMs;
 
     private boolean idempotencyEnabled;
+    private boolean apiKeyRequired;
+    private String authMode;
     private boolean active;
 
     @NotEmpty

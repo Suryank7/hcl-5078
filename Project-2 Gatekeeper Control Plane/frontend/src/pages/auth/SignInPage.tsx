@@ -12,6 +12,7 @@ export function SignInPage() {
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [mfaCode, setMfaCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<ErrorResponse | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({})
@@ -30,7 +31,7 @@ export function SignInPage() {
     setLoading(true)
     setError(null)
     try {
-      await login(username.trim(), password)
+      await login(username.trim(), password, mfaCode.trim() || undefined)
       navigate('/', { replace: true })
     } catch (err: unknown) {
       const ax = err as { response?: { data?: ErrorResponse; status?: number } }
@@ -82,6 +83,14 @@ export function SignInPage() {
               error={fieldErrors.password}
               placeholder="Enter your password"
               autoComplete="current-password"
+            />
+            <Input
+              label="MFA code (if enabled)"
+              name="mfaCode"
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value)}
+              placeholder="6-digit code"
+              autoComplete="one-time-code"
             />
             <p className="sign-in-hint">
               Authentication provider and token flow are configured by the backend.

@@ -25,14 +25,17 @@ public class AuthenticationService {
     private final ManagementUserRepository managementUserRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtEncoder jwtEncoder;
+    private final MfaService mfaService;
     private final long expirationSeconds;
 
     public AuthenticationService(ManagementUserRepository managementUserRepository,
                                  PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
+                                 MfaService mfaService,
                                  @Value("${security.jwt.expiration-seconds}") long expirationSeconds) {
         this.managementUserRepository = managementUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtEncoder = jwtEncoder;
+        this.mfaService = mfaService;
         this.expirationSeconds = expirationSeconds;
     }
 
@@ -48,6 +51,15 @@ public class AuthenticationService {
 
         if(user.getOrganization() != null && user.getOrganization().getStatus() != OrganizationStatus.ACTIVE) {
             throw new ApiException(HttpStatus.FORBIDDEN, "The organization is not active");
+        }
+
+        if(user.isMfaEnabled()) {
+            if(request.getMfaCode() == null || request.getMfaCode().trim().isEmpty()) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "MFA code is required");
+            }
+            if(!mfaService.verifyCodeForUser(user, request.getMfaCode().trim())) {
+                throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid MFA code");
+            }
         }
 
         Instant issuedAt = Instant.now();

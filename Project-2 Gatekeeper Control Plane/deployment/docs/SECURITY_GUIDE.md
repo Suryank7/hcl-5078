@@ -87,6 +87,34 @@ The Nginx reverse proxy:
 - Health checks use the public `/health` endpoints.
 - Graceful shutdown is enabled (`server.shutdown=graceful`, 30 s container stop grace).
 
+## Upstream target policy
+
+Both API Management (on route save) and the smart gateway (before every upstream call)
+evaluate the target host, port and resolved addresses:
+
+- always blocked in ENFORCE mode: loopback (`127.0.0.0/8`, `::1`), link-local and cloud
+  metadata addresses (`169.254.0.0/16`, `fd00:ec2::254`, `100.100.100.200`), unspecified
+  and multicast addresses, and metadata hostnames (`metadata.google.internal`, `metadata`);
+- allowlist: `GATEKEEPER_UPSTREAM_ALLOWED_HOSTS` accepts exact hostnames, `*.domain`
+  suffixes, IP addresses and CIDR ranges. Empty means the allowlist check is off;
+- ports: optional `GATEKEEPER_UPSTREAM_ALLOWED_PORTS` (empty means any port);
+- route URLs with embedded credentials or without a host are always rejected.
+
+`GATEKEEPER_UPSTREAM_POLICY_MODE=AUDIT` (default) logs `upstream_policy_audit` in API
+Management and `gateway_upstream_policy_audit` in the gateway and lets the request or save
+continue. `ENFORCE` rejects the route save with 400 and blocks the gateway call with 502
+`UPSTREAM_BLOCKED`. `ENFORCE` requires a non-empty `GATEKEEPER_UPSTREAM_ALLOWED_HOSTS`:
+if the allowlist is empty, API Management and the gateway fail to start with an error.
+Fill the allowlist from audit logs before switching to ENFORCE.
+The DNS-resolved addresses are checked at call time to reduce DNS rebinding risk.
+An egress firewall or network policy is still recommended as the final guard.
+
+The route details page has a Test connection action (`POST
+/api/tenant/routes/{id}/test-connection`). It calls the route target path with a GET request
+and the route timeout, and returns reachable, HTTP status, duration and policy warnings.
+In AUDIT mode the test still runs and shows the policy violations as warnings. In ENFORCE
+mode a target that violates the policy is rejected with 400 and no request is sent.
+
 ## Remaining security limitations
 
 - Kafka has no TLS/SASL authentication; it is isolated on the internal network.
@@ -105,5 +133,7 @@ The Nginx reverse proxy:
   in the `smart-gateway` service. Never publish backend ports directly.
 - Caller identity for public partner routes (API keys or OAuth2) and company SSO with MFA
   are not implemented yet; see Section 17 of the project report for the fix plan.
+- The upstream target allowlist defaults to AUDIT mode. Before public production use,
+  configure the allowlist and switch `GATEKEEPER_UPSTREAM_POLICY_MODE` to `ENFORCE`.
 - Docker secrets or an external secret manager should replace `.env` distribution on a
   shared production host.

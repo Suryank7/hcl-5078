@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class ManagementApiClient {
@@ -72,5 +73,19 @@ public class ManagementApiClient {
                 .header("Authorization", "Bearer " + token)
                 .retrieve()
                 .body(new ParameterizedTypeReference<List<GatewayRoute>>() { });
+    }
+
+    public void recordApiKeyUsage(String keyHash) {
+        try {
+            ensureToken();
+            restClient.post()
+                    .uri("/api/gateway/api-keys/touch")
+                    .header("Authorization", "Bearer " + token)
+                    .body(Map.of("hash", keyHash))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception exception) {
+            // Usage tracking is best-effort and must not affect gateway requests.
+        }
     }
 }

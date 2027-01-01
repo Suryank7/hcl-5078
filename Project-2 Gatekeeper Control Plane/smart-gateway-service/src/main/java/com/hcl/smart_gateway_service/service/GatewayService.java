@@ -15,6 +15,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -59,17 +63,34 @@ public class GatewayService {
     private final RateLimitService rateLimitService;
     private final IdempotencyService idempotencyService;
     private final AccessEventPublisher accessEventPublisher;
+    private final UpstreamPolicy upstreamPolicy;
+    private final JwtDecoder routeJwtDecoder;
     private final HttpClient httpClient;
+    private final com.hcl.smart_gateway_service.client.ManagementApiClient managementApiClient;
 
     public GatewayService(RouteRegistry routeRegistry, ObjectMapper objectMapper,
                           RateLimitService rateLimitService,
                           IdempotencyService idempotencyService,
-                          AccessEventPublisher accessEventPublisher) {
+                          AccessEventPublisher accessEventPublisher,
+                          UpstreamPolicy upstreamPolicy,
+                          com.hcl.smart_gateway_service.client.ManagementApiClient managementApiClient,
+                          @org.springframework.beans.factory.annotation.Value("${GATEKEEPER_ROUTE_JWT_SECRET:}") String routeJwtSecret) {
         this.routeRegistry = routeRegistry;
         this.objectMapper = objectMapper;
         this.rateLimitService = rateLimitService;
         this.idempotencyService = idempotencyService;
         this.accessEventPublisher = accessEventPublisher;
+        this.upstreamPolicy = upstreamPolicy;
+        this.managementApiClient = managementApiClient;
+        if (routeJwtSecret != null && !routeJwtSecret.trim().isEmpty()
+                && routeJwtSecret.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8).length >= 32) {
+            javax.crypto.spec.SecretKeySpec key = new javax.crypto.spec.SecretKeySpec(
+                    routeJwtSecret.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
+            this.routeJwtDecoder = NimbusJwtDecoder.withSecretKey(key)
+                    .macAlgorithm(MacAlgorithm.HS256).build();
+        } else {
+            this.routeJwtDecoder = null;
+        }
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -101,6 +122,73 @@ public class GatewayService {
                     HttpStatus.METHOD_NOT_ALLOWED.value(), false, null, null,
                     error(HttpStatus.METHOD_NOT_ALLOWED, "HTTP method is not allowed for this route",
                             correlationId, headers));
+        }
+
+        String authMode = route.getAuthMode();
+        if (authMode == null || authMode.isBlank()) {
+            authMode = route.isApiKeyRequired() ? "API_KEY" : "NONE";
+        }
+        authMode = authMode.trim().toUpperCase();
+
+        if (!"NONE".equals(authMode)) {
+            String apiKey = request.getHeader("X-API-Key");
+            String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+            boolean apiKeyPresent = apiKey != null && !apiKey.trim().isEmpty();
+            boolean jwtPresent = authHeader != null && authHeader.startsWith("Bearer ");
+
+            boolean needsApiKey = "API_KEY".equals(authMode) || ("API_KEY_OR_JWT".equals(authMode) && apiKeyPresent);
+            boolean needsJwt = "JWT".equals(authMode) || ("API_KEY_OR_JWT".equals(authMode) && !apiKeyPresent);
+
+            if (needsApiKey) {
+                if (!apiKeyPresent) {
+                    return finish(route, null, request, correlationId, startedAt, "API_KEY_MISSING",
+                            HttpStatus.UNAUTHORIZED.value(), false, null, null,
+                            error(HttpStatus.UNAUTHORIZED, "API key is required for this route",
+                                    correlationId, null));
+                }
+                String keyHash = sha256Hex(apiKey.trim());
+                if (!hasValidApiKey(route, keyHash)) {
+                    return finish(route, null, request, correlationId, startedAt, "API_KEY_INVALID",
+                            HttpStatus.UNAUTHORIZED.value(), false, null, null,
+                            error(HttpStatus.UNAUTHORIZED, "API key is not valid for this route",
+                                    correlationId, null));
+                }
+                if (managementApiClient != null) {
+                    java.util.concurrent.CompletableFuture.runAsync(() -> {
+                        try {
+                            managementApiClient.recordApiKeyUsage(keyHash);
+                        } catch (Exception ignored) {
+                        }
+                    });
+                }
+            } else if (needsJwt) {
+                if (!jwtPresent) {
+                    return finish(route, null, request, correlationId, startedAt, "JWT_MISSING",
+                            HttpStatus.UNAUTHORIZED.value(), false, null, null,
+                            error(HttpStatus.UNAUTHORIZED, "Bearer token is required for this route",
+                                    correlationId, null));
+                }
+                String token = authHeader.substring("Bearer ".length()).trim();
+                if (routeJwtDecoder == null) {
+                    return finish(route, null, request, correlationId, startedAt, "JWT_NOT_CONFIGURED",
+                            HttpStatus.SERVICE_UNAVAILABLE.value(), false, null, null,
+                            error(HttpStatus.SERVICE_UNAVAILABLE, "JWT validation is not configured",
+                                    correlationId, null));
+                }
+                try {
+                    routeJwtDecoder.decode(token);
+                } catch (Exception exception) {
+                    return finish(route, null, request, correlationId, startedAt, "JWT_INVALID",
+                            HttpStatus.UNAUTHORIZED.value(), false, null, null,
+                            error(HttpStatus.UNAUTHORIZED, "Bearer token is not valid for this route",
+                                    correlationId, null));
+                }
+            } else if (!apiKeyPresent && !jwtPresent && "API_KEY_OR_JWT".equals(authMode)) {
+                return finish(route, null, request, correlationId, startedAt, "CREDENTIALS_MISSING",
+                        HttpStatus.UNAUTHORIZED.value(), false, null, null,
+                        error(HttpStatus.UNAUTHORIZED, "API key or Bearer token is required for this route",
+                                correlationId, null));
+            }
         }
 
         // Checking Rate Limiting
@@ -206,6 +294,21 @@ public class GatewayService {
 
         try {
             URI targetUri = targetUri(compiledRoute, route, request);
+
+            List<String> policyViolations = upstreamPolicy.evaluate(targetUri);
+            if (!policyViolations.isEmpty()) {
+                if (upstreamPolicy.isEnforce()) {
+                    return finish(route, rateLimit, request, correlationId, startedAt,
+                            "UPSTREAM_BLOCKED", HttpStatus.BAD_GATEWAY.value(), false,
+                            null, null,
+                            error(HttpStatus.BAD_GATEWAY,
+                                    "Target service is not allowed by gateway policy",
+                                    correlationId, policyHeaders));
+                }
+                upstreamPolicy.logAudit(correlationId, route.getRouteId(), targetUri,
+                        policyViolations);
+            }
+
             HttpRequest builtRequest = buildTargetRequest(route, request, targetUri, correlationId,
                     requestBody);
 
@@ -270,6 +373,39 @@ public class GatewayService {
         return new CachedResponse(status, storedHeaders,
                 Base64.getEncoder().encodeToString(body == null ? new byte[0] : body),
                 requestHash);
+    }
+
+    private String sha256Hex(String value) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(
+                            value.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new IllegalStateException("SHA-256 is not available", exception);
+        }
+    }
+
+    private boolean hasValidApiKey(GatewayRoute route, String keyHash) {
+        if (route.getApiKeyGrants() == null || route.getApiKeyGrants().isEmpty()) {
+            return false;
+        }
+        java.time.Instant now = java.time.Instant.now();
+        for (com.hcl.smart_gateway_service.dto.responseDto.ApiKeyGrant grant : route.getApiKeyGrants()) {
+            if (grant.getHash() == null || grant.getHash().length() != keyHash.length()) {
+                continue;
+            }
+            if (!java.security.MessageDigest.isEqual(
+                    grant.getHash().getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    keyHash.getBytes(java.nio.charset.StandardCharsets.UTF_8))) {
+                continue;
+            }
+            if (grant.getExpiresAt() != null
+                    && grant.getExpiresAt().atZone(java.time.ZoneId.systemDefault()).toInstant().isBefore(now)) {
+                continue;
+            }
+            return true;
+        }
+        return false;
     }
 
     private String sha256(byte[] body) {

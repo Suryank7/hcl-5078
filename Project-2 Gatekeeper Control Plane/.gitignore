@@ -1,0 +1,27 @@
+# Local runtime files
+.local-run/
+
+# IDE
+.idea/
+*.iml
+
+# Build output
+**/target/
+**/node_modules/
+**/dist/
+
+# Logs
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# Secrets
+deployment/.env
+deployment/.env.*
+!deployment/.env.example
+
+# Local attachments and tool state
+.cloud-attachments/*
+!.cloud-attachments/.gitignore
+.freebuff/*
+!.freebuff/.gitignore

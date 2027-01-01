@@ -1,0 +1,2 @@
+ALTER TABLE api_routes
+    ADD COLUMN auth_mode VARCHAR(32) NOT NULL DEFAULT 'NONE';

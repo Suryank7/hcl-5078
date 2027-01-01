@@ -20,7 +20,8 @@ interface AuthContextValue {
   user: AuthUser | null
   token: string | null
   isAuthenticated: boolean
-  login: (username: string, password: string) => Promise<void>
+  login: (username: string, password: string, mfaCode?: string) => Promise<void>
+  completeSso: (token: string) => void
   logout: () => void
 }
 
@@ -77,6 +78,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return stored
   })
 
+  const completeSso = useCallback((token: string) => {
+    const parts = token.split('.')
+    if (parts.length < 2) throw new Error('Malformed SSO token')
+    const payload = JSON.parse(
+      atob((parts[1] as string).replace(/-/g, '+').replace(/_/g, '/')),
+    ) as { sub?: string; role?: string; organizationId?: number | null; exp?: number }
+    if (!payload.sub || !payload.role) throw new Error('Malformed SSO token')
+    const expiresInSeconds =
+      typeof payload.exp === 'number'
+        ? Math.max(0, payload.exp - Math.floor(Date.now() / 1000))
+        : null
+    const next: StoredAuth = {
+      token,
+      username: payload.sub,
+      role: payload.role,
+      organizationId: payload.organizationId ?? null,
+      expiresAt:
+        expiresInSeconds && expiresInSeconds > 0
+          ? Date.now() + expiresInSeconds * 1000
+          : null,
+    }
+    setAuthToken(next.token)
+    saveStoredAuth(next)
+    setSession(next)
+  }, [])
+
   const logout = useCallback(() => {
     setAuthToken(null)
     saveStoredAuth(null)
@@ -88,8 +115,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null)
   }, [logout])
 
-  const login = useCallback(async (username: string, password: string) => {
-    const body: LoginRequest = { username, password }
+  const login = useCallback(async (username: string, password: string, mfaCode?: string) => {
+    const body: LoginRequest = { username, password, mfaCode }
     const res = await managementApi.post<LoginResponse>('/api/auth/login', body)
     const data = res.data
     if (!data || !data.token) {
@@ -130,9 +157,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       token,
       isAuthenticated: !!token,
       login,
+      completeSso,
       logout,
     }),
-    [user, token, login, logout],
+    [user, token, login, completeSso, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

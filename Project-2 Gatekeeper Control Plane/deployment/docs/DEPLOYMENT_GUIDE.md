@@ -151,6 +151,47 @@ Rate limiting uses the client IP derived from `X-Forwarded-For` only when the di
 is a trusted proxy. A client cannot spoof the value through the bundled proxies because
 they append the real peer address.
 
+## 6b. Upstream target allowlist: audit first, then enforce
+
+API Management checks the target of every route save or update. The smart gateway checks
+the resolved target address before every upstream call. Loopback, link-local/cloud metadata
+addresses and metadata hostnames are on the block list. All other targets are compared
+with the optional allowlist.
+
+Default mode is `AUDIT`: violations are logged and traffic is not blocked. This keeps
+existing routes working while the allowlist is built.
+
+```bash
+# 1. Optional: set candidate allowlist entries in deployment/.env (do not include secrets).
+#    Comma-separated exact host, *.domain, IP or CIDR; ports are optional.
+#    Example: GATEKEEPER_UPSTREAM_ALLOWED_HOSTS=api-management,*.internal.example.com,10.20.0.0/16
+#             GATEKEEPER_UPSTREAM_ALLOWED_PORTS=80,443,8081
+docker compose -f deployment/docker-compose.prod.yml --env-file deployment/.env up -d api-management smart-gateway
+
+# 2. Review audit logs after normal traffic and route edits
+docker compose -f deployment/docker-compose.prod.yml --env-file deployment/.env logs api-management | grep upstream_policy_audit
+docker compose -f deployment/docker-compose.prod.yml --env-file deployment/.env logs smart-gateway | grep gateway_upstream_policy_audit
+
+# 3. When no legitimate target is missing from the allowlist, switch to ENFORCE
+#    Edit deployment/.env: GATEKEEPER_UPSTREAM_POLICY_MODE=ENFORCE
+#    Keep GATEKEEPER_UPSTREAM_ALLOWED_HOSTS non-empty; ENFORCE fails startup without it.
+#    then recreate both services
+docker compose -f deployment/docker-compose.prod.yml --env-file deployment/.env up -d api-management smart-gateway
+```
+
+In `ENFORCE` mode, a route save with a blocked target returns 400 with the violation reason,
+and a gateway call to a blocked target returns 502 with outcome `UPSTREAM_BLOCKED`.
+`ENFORCE` requires a non-empty `GATEKEEPER_UPSTREAM_ALLOWED_HOSTS`. If the allowlist is
+empty, both services refuse to start and log an error that names the missing variable.
+Routes saved before ENFORCE mode are not changed in the database, but the gateway will block
+their calls at runtime if the target violates the policy. Always populate the allowlist
+first and test a normal route call after switching.
+
+Use the **Test connection** action on the route details page to check a saved route target.
+It sends a GET request to the target path with the route timeout and shows the result:
+HTTP status and duration, or the failure reason. In AUDIT mode it also shows policy warnings;
+in ENFORCE mode a blocked target returns an error and no request is sent.
+
 ## 7. Update application versions
 
 ```bash

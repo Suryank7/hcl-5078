@@ -2,6 +2,7 @@
 export interface LoginRequest {
   username: string
   password: string
+  mfaCode?: string
 }
 
 export interface LoginResponse {
@@ -78,6 +79,7 @@ export interface RouteRequest {
   requestsPerMinute: number | null
   responseTimeoutMs: number
   idempotencyEnabled: boolean
+  apiKeyRequired: boolean
   active: boolean
   allowedMethods: string[]
   headerRules: HeaderRuleRequest[]
@@ -94,6 +96,7 @@ export interface RouteResponse {
   requestsPerMinute: number | null
   responseTimeoutMs: number
   idempotencyEnabled: boolean
+  apiKeyRequired: boolean
   active: boolean
   configurationVersion: number
   allowedMethods: string[]
@@ -122,6 +125,34 @@ export interface AuditRecordResponse {
   result: string
   details: string | null
   createdAt: string
+}
+
+export interface ApiKeyResponse {
+  id: number
+  name: string
+  routeId: string
+  keyPrefix: string
+  createdAt: string
+  revokedAt: string | null
+  lastUsedAt?: string | null
+}
+
+export interface ApiKeyCreatedResponse {
+  id: number
+  name: string
+  routeId: string
+  keyPrefix: string
+  apiKey: string
+  createdAt: string
+}
+
+export interface TestConnectionResponse {
+  reachable: boolean
+  statusCode: number | null
+  durationMs: number
+  message: string
+  policyViolations: string[]
+  policyMode: 'AUDIT' | 'ENFORCE'
 }
 
 export interface RouteStatusRequest {

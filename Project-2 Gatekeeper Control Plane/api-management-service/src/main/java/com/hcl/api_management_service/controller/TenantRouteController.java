@@ -6,6 +6,7 @@ import com.hcl.api_management_service.dto.requestDto.RouteStatusRequest;
 import com.hcl.api_management_service.dto.responseDto.AuditRecordResponse;
 import com.hcl.api_management_service.dto.responseDto.RouteResponse;
 import com.hcl.api_management_service.dto.responseDto.RouteVersionResponse;
+import com.hcl.api_management_service.dto.responseDto.TestConnectionResponse;
 import com.hcl.api_management_service.service.RouteService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -57,6 +58,11 @@ public class TenantRouteController {
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         routeService.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/routes/{id}/test-connection")
+    public ResponseEntity<TestConnectionResponse> testConnection(@PathVariable Long id) {
+        return ResponseEntity.ok(routeService.testConnection(id));
     }
 
     @GetMapping("/route-versions/{routeId}")

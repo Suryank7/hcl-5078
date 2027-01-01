@@ -3,6 +3,7 @@ import { AppShell } from '../layouts/AppShell'
 import { ProtectedRoute } from '../features/auth/ProtectedRoute'
 import { SignInPage } from '../pages/auth/SignInPage'
 import { SignUpPage } from '../pages/auth/SignUpPage'
+import { SsoCallbackPage } from '../pages/auth/SsoCallbackPage'
 import { OverviewPage } from '../pages/overview/OverviewPage'
 import { RouteRegistryPage } from '../pages/routes/RouteRegistryPage'
 import { RouteDetailsPage } from '../pages/routes/RouteDetailsPage'
@@ -13,10 +14,12 @@ import { RequestDetailsPage } from '../pages/analytics/RequestDetailsPage'
 import { ServicesPage } from '../pages/services/ServicesPage'
 import { OrganizationsPage } from '../pages/organizations/OrganizationsPage'
 import { MyOrganizationPage } from '../pages/organization/MyOrganizationPage'
+import { MfaPage } from '../pages/security/MfaPage'
 
 export const router = createBrowserRouter([
   { path: '/sign-in', element: <SignInPage /> },
   { path: '/sign-up', element: <SignUpPage /> },
+  { path: '/sso/callback', element: <SsoCallbackPage /> },
   {
     element: <ProtectedRoute />,
     children: [
@@ -35,6 +38,7 @@ export const router = createBrowserRouter([
           { path: 'services', element: <ServicesPage /> },
           { path: 'organizations', element: <OrganizationsPage /> },
           { path: 'organization', element: <MyOrganizationPage /> },
+          { path: 'security/mfa', element: <MfaPage /> },
         ],
       },
     ],

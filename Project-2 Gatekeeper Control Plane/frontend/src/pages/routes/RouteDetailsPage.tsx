@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Route as RouteIcon } from 'lucide-react'
 import { PageHeader } from '../../components/common/PageHeader'
 import { Breadcrumb } from '../../components/common/Breadcrumb'
 import { Card } from '../../components/common/Card'
 import { Button } from '../../components/common/Button'
+import { Input } from '../../components/common/Input'
 import { StatusPill } from '../../components/common/StatusPill'
 import { LoadingSkeleton } from '../../components/common/LoadingSkeleton'
 import { EmptyState } from '../../components/common/EmptyState'
@@ -13,9 +14,11 @@ import { ErrorAlert } from '../../components/common/ErrorAlert'
 import { routesApi } from '../../api/routes.api'
 import { analyticsApi } from '../../api/client'
 import type {
+  ApiKeyResponse,
   RouteAnalyticsResponse,
   RouteResponse,
   RouteVersionResponse,
+  TestConnectionResponse,
 } from '../../types/api'
 import { useAuth } from '../../features/auth/AuthContext'
 import { formatDateTime } from '../../lib/format'
@@ -31,6 +34,7 @@ const TAB_LABELS: Record<Tab, string> = {
 export function RouteDetailsPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const { user } = useAuth()
   const isTenantAdmin = user?.role === 'TENANT_ADMIN'
   const routeIdNum = id ? Number(id) : NaN
@@ -59,6 +63,43 @@ export function RouteDetailsPage() {
   })
 
   const [tab, setTab] = useState<Tab>('config')
+  const [testResult, setTestResult] = useState<TestConnectionResponse | null>(null)
+  const [testError, setTestError] = useState<string | null>(null)
+  const [createdKey, setCreatedKey] = useState<string | null>(null)
+  const [newKeyName, setNewKeyName] = useState('')
+
+  const apiKeysQuery = useQuery({
+    queryKey: ['api-keys', routeQuery.data?.routeId],
+    queryFn: () => routesApi.listApiKeys(routeQuery.data!.routeId),
+    enabled: !!routeQuery.data?.apiKeyRequired,
+  })
+
+  const createKeyMutation = useMutation({
+    mutationFn: (name: string) =>
+      routesApi.createApiKey({ name, routeId: routeQuery.data!.routeId }),
+    onSuccess: (created) => {
+      setCreatedKey(created.apiKey)
+      qc.invalidateQueries({ queryKey: ['api-keys', routeQuery.data?.routeId] })
+    },
+  })
+
+  const revokeKeyMutation = useMutation({
+    mutationFn: (keyId: number) => routesApi.revokeApiKey(keyId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['api-keys', routeQuery.data?.routeId] }),
+  })
+
+  const testConnectionMutation = useMutation({
+    mutationFn: () => routesApi.testConnection(routeIdNum),
+    onMutate: () => {
+      setTestError(null)
+      setTestResult(null)
+    },
+    onSuccess: (result) => setTestResult(result),
+    onError: (err: unknown) => {
+      const ax = err as { response?: { data?: { message?: string } } } | null
+      setTestError(ax?.response?.data?.message ?? 'Test connection failed.')
+    },
+  })
 
   const breadcrumb = (
     <Breadcrumb
@@ -163,9 +204,37 @@ export function RouteDetailsPage() {
           <Button variant="secondary" onClick={() => navigate('/routes')}>
             Back
           </Button>
+          <Button
+            variant="secondary"
+            loading={testConnectionMutation.isPending}
+            disabled={testConnectionMutation.isPending}
+            onClick={() => testConnectionMutation.mutate()}
+          >
+            Test connection
+          </Button>
           <Button onClick={() => navigate(`/routes/${r.id}/edit`)}>Edit</Button>
         </div>
       </section>
+
+      {testError && (
+        <div className="callout callout--danger" role="alert">
+          {testError}
+        </div>
+      )}
+      {testResult && (
+        <div
+          className={`callout ${testResult.reachable ? 'callout--success' : 'callout--warning'}`}
+          role="status"
+        >
+          <strong>{testResult.reachable ? 'Connection succeeded.' : 'Connection failed.'}</strong>{' '}
+          {testResult.message} ({testResult.durationMs} ms, {testResult.policyMode} policy)
+          {testResult.policyViolations.length > 0 && (
+            <div>
+              Policy warnings: {testResult.policyViolations.join('; ')}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="tabs" role="tablist" aria-label="Route detail sections">
         {(['config', 'traffic', 'history'] as Tab[]).map((t) => (
@@ -222,6 +291,10 @@ export function RouteDetailsPage() {
                 <div className="definition-row">
                   <dt>Idempotency</dt>
                   <dd>{r.idempotencyEnabled ? 'Enabled' : 'Disabled'}</dd>
+                </div>
+                <div className="definition-row">
+                  <dt>API key required</dt>
+                  <dd>{r.apiKeyRequired ? 'Yes' : 'No'}</dd>
                 </div>
                 <div className="definition-row">
                   <dt>Active</dt>
@@ -281,6 +354,68 @@ export function RouteDetailsPage() {
             </div>
           </Card>
         </div>
+      )}
+
+      {tab === 'config' && r.apiKeyRequired && (
+        <Card title="API keys">
+          {createdKey && (
+            <div className="callout callout--success" role="status">
+              New API key created. Copy it now; it will not be shown again:{' '}
+              <span className="mono">{createdKey}</span>
+            </div>
+          )}
+          <div className="before-saving-actions">
+            <Input
+              label="New API key name"
+              name="apiKeyName"
+              value={newKeyName}
+              onChange={(e) => setNewKeyName(e.target.value)}
+              placeholder="Partner integration"
+            />
+            <Button
+              variant="secondary"
+              loading={createKeyMutation.isPending}
+              disabled={createKeyMutation.isPending || !newKeyName.trim()}
+              onClick={() => {
+                createKeyMutation.mutate(newKeyName.trim(), {
+                  onSuccess: () => setNewKeyName(''),
+                })
+              }}
+            >
+              Create API key
+            </Button>
+          </div>
+          {apiKeysQuery.isLoading && <LoadingSkeleton rows={2} height={22} />}
+          {apiKeysQuery.data && apiKeysQuery.data.length === 0 && (
+            <EmptyState title="No API keys" message="Create an API key for callers of this route." />
+          )}
+          {apiKeysQuery.data && apiKeysQuery.data.length > 0 && (
+            <ul className="version-list">
+              {apiKeysQuery.data.map((k: ApiKeyResponse) => (
+                <li key={k.id}>
+                  <span className="version-list__badge">{k.keyPrefix}…</span>
+                  <span>{k.name}</span>
+                  <span className="dot-sep">·</span>
+                  <span className="traffic-list__meta">{k.revokedAt ? 'Revoked' : 'Active'}</span>
+                  <span className="dot-sep">·</span>
+                  <span className="traffic-list__meta">
+                    Last used: {k.lastUsedAt ? formatDateTime(k.lastUsedAt) : 'Never'}
+                  </span>
+                  {!k.revokedAt && (
+                    <Button
+                      variant="ghost"
+                      className="btn-sm"
+                      disabled={revokeKeyMutation.isPending}
+                      onClick={() => revokeKeyMutation.mutate(k.id)}
+                    >
+                      Revoke
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
       )}
 
       {tab === 'traffic' && (
